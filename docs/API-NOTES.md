@@ -1719,7 +1719,7 @@ Every row is still unconfirmed. **When** refers to the PLAN schedule:
 | U-61 | refusals on the hero/Judge scenes (doorstep-like, name-tag props), which may differ from G1's street photos | pass B ×10 per scene once props exist | when T-010 photos exist |
 | U-62 | fix efficacy: does masking cited removable clues move pass B's closest band outward? How often is `radius_km ≤ 1` (needed for red "within 1 km" under D-10)? | on 3 spike photos: mask cited removable clues, re-run B ×3 | Day 1 (b) add-on |
 | U-63 | cold first-visit load (~23 MB before Tier-0) on a judge-like network | DevTools throttling on the hosted URL; time to "Tier-0 ready" | first hosted deploy |
-| U-64 | Hosting redirect `destination` with a query string (`/?shared=missing`, D-190): kept as written? A fragment is not used at all | after the next deploy: `curl -sI -X POST https://strangers-eyes.web.app/share-target` should show `302` and `location: /?shared=missing`. If the query is dropped, the share lands on `/` (home, no error page, photo not delivered) | next Hosting deploy |
+| U-64 | Hosting redirect `destination` with a query string (`/?shared=missing`, D-190): kept as written? A fragment is not used at all | after the next deploy: `curl -sI -X POST https://strangers-eyes.web.app/share-target` should show `302` and `location: /?shared=missing`. If the query is dropped, the share lands on `/` (home, no error page, photo not delivered) | next Hosting deploy — **VERIFIED Nov 28 (redeploy #15): `curl -X POST /share-target` → 302 `https://strangers-eyes.web.app/?shared=missing`, query kept** |
 
 ---
 
