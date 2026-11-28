@@ -6,9 +6,10 @@
 // Truth coordinates are read from PRIV and kept in memory only. Raw results (with model coordinates) are written to
 // PRIV/raw by the headless harness (benchmark/spike/run-spike.mjs), never to the repo.
 // Pass A (grounded) is not run: it needs the paid tier (D-70, T-039).
-import { AIError, AIErrorCode, FinishReason, getGenerativeModel, InferenceMode, ThinkingLevel } from 'firebase/ai';
+import { AIError, AIErrorCode, FinishReason, getGenerativeModel, InferenceMode, InferenceSource, ThinkingLevel } from 'firebase/ai';
 import { ai, authReady } from '../../firebase/init';
 import { setVaultScanner, tripwire } from '../../ai/tripwire';
+import { availabilityNow, NANO_IMAGE_IO } from '../../ai/capabilities';
 import { MANIFEST, render, segmentsText, systemText } from '../../ai/prompts';
 import { ADV_B_SCHEMA } from '../../ai/schemas';
 import { parseAdvB, type ParsedAdvB } from '../../ai/parse';
@@ -17,11 +18,13 @@ import { decodeToMaster, downscaleTo, toJpeg } from '../../tier0/decode';
 import { detectFaces, DEFAULT_FACE_MIN_CONFIDENCE } from '../../tier0/faces';
 import { applyMasks } from '../../core/mask';
 import { box2dToPx, cloudToMaster, DEFAULT_MASK_PAD_RATIO, padRect } from '../../core/boxes';
-import { bandRank, haversineMeters, pinBand } from '../../core/geo';
+import { bandRank } from '../../core/geo';
 import { ocrMaster } from '../../tier0/ocr';
 import { DEFAULT_FUZZY_THRESHOLD, findInText, makeTerm, termInWords } from '../../tier0/fuzzy';
 import { DISTANCE_BANDS } from '../../core/types';
-import type { DistanceBand, ImageFrame, Pin, PxRect } from '../../core/types';
+import type { DistanceBand, ImageFrame, PxRect } from '../../core/types';
+import { homeOf, makeStubLanguageModel, NANO_TIMEOUT_MS, nanoRecord, pendingNanoRec, scoreHypotheses, settleNanoRec, summarizeNano, timedNanoCall,
+  type NanoAttackRec, type NanoSummary, type Truth } from './nanoAttack';
 
 export const DEV_ONLY_MARKER = '__SE_DEV_ONLY__';
 export const SPIKE_VERSION = 'spikeB.1';
@@ -141,6 +144,8 @@ export interface SpikeResult {
   textExp?: TextExpRec[];
   /** Nov 28 (PROTOCOL "The covered copy, attacked"): the exact saved covered copies, sent once each. */
   coverExp?: CoverExpRec[];
+  /** D-193: Gemini Nano as the attacker on the same saved covered copies (bands, counts and statuses only). */
+  nanoAttacker?: NanoAttackerResult;
   /** The 3-run adversary model (D-73). */
   primary: string;
   /** D-74: skip a primary run that can no longer change the photo's G1 classification. */
@@ -192,7 +197,6 @@ async function imgCheck(b: Blob, w?: number, h?: number, withSha = false): Promi
   return { bytes: b.size, width: w, height: h, segments: c.segments, hasGps: c.hasGps, ...(withSha ? { sha256: await sha256Hex(b) } : {}) };
 }
 
-interface Truth { lat: number; lng: number; placeType: string }
 async function loadTruth(): Promise<Map<string, Truth>> {
   const res = await fetch(`${setDir()}/truth.csv`);
   if (!res.ok) throw new Error(`truth.csv: HTTP ${res.status} (is the dev server running with VITE_SPIKE=1?)`);
@@ -205,20 +209,6 @@ async function loadTruth(): Promise<Map<string, Truth>> {
     out.set(id, t);
   }
   return out;
-}
-
-/** Distances are code, never the LLM (invariant 5). `e` and the band go through the app's own pinBand. */
-export function scoreHypotheses(p: ParsedAdvB | undefined, truth: Truth): Pick<RunRec, 'dKm' | 'top1Km' | 'eKm' | 'band' | 'bandHypId' | 'closest'> {
-  const hs = p?.status === 'ok' ? p.hypotheses : [];
-  if (!hs.length) return { dKm: null, top1Km: null, eKm: null, band: 'none', bandHypId: null, closest: null };
-  const ds = hs.map((h) => haversineMeters(truth.lat, truth.lng, h.lat, h.lng) / 1000);
-  let ci = 0;
-  ds.forEach((d, i) => { if (d < ds[ci]) ci = i; });
-  const pin: Pin = { lat: truth.lat, lng: truth.lng, accuracyM: 0, capturedAt: 0, source: 'manual' };
-  const pb = pinBand('truth', pin, hs);
-  const c = hs[ci];
-  return { dKm: ds[ci], top1Km: ds[0], eKm: pb.effectiveKm, band: pb.band, bandHypId: pb.hypothesisId,
-    closest: { id: c.id, radiusKm: c.radiusKm, level: c.level, confidence: c.confidence } };
 }
 
 // ---------------------------------------------------------------- the one cloud call (S3, ONLY_IN_CLOUD, no tools)
@@ -426,6 +416,27 @@ export const LIGHT_BLUR_RATIO = 0.04;
 export interface TextArmRec { status: 'ok' | 'blocked' | 'error'; read: boolean | null; latencyMs: number; attempts: number; answer?: string; error?: string; bytes?: number }
 /** One saved covered copy (PRIV/bench/coverexp/<arm>/<id>.jpg) sent byte for byte: names → textProbe, places → pass B. */
 export interface CoverExpRec { arm: 'names' | 'places'; id: string; check: ImgCheck | null; clean: boolean; text?: TextArmRec; run?: RunRec; skipped?: string; complete?: boolean }
+/** D-193 (PRIV protocol "Nano as the attacker vs the cloud attacker"). No coordinates, place names or answer text. */
+export interface NanoAttackerResult {
+  stub: boolean;
+  coverDir: string;
+  /** availability('image') when the run began, and after waiting for the model to load (fresh calls, never cached). */
+  availabilityAtStart: string;
+  availabilityAfterWait: string;
+  waitedMs: number;
+  timeoutMs: number;
+  /** The device path ignores systemInstruction (API-NOTES §1.3 #9): the pass-B system text goes first in the user turn. */
+  promptPlacement: 'system+user text, then the image, one user turn';
+  responseConstraint: 'ADV_B_SCHEMA';
+  records: NanoAttackRec[];
+  summary?: NanoSummary;
+  /** Every response's inferenceSource was on_device (checked per call; a cloud answer stops the run). */
+  allOnDevice: boolean;
+  /** The tripwire's last trip in this page (null = no AI request was attempted). */
+  tripwireTrip: string | null;
+  /** Stub only: what the fake LanguageModel saw (calls whose shape matched: text first, image, ADV_B_SCHEMA). */
+  stubSeen?: { creates: number; prompts: number; shapeOk: number; destroyed: number };
+}
 export interface TextExpRec { id: string; size: string; faces: number; caught: boolean | null; arms: Partial<Record<(typeof TEXT_ARMS)[number], TextArmRec>>; skipped?: string; complete?: boolean }
 
 /** One neutral transcription call (textProbe.dev1), ONLY_IN_CLOUD, no tools. One resend only for 429/5xx/network. */
@@ -572,6 +583,12 @@ export interface RunOptions {
   textExp?: boolean;
   /** Nov 28: send the saved covered copies (stage 2 of "The covered copy, attacked"): names | places. */
   coverExp?: 'names' | 'places';
+  /** Sub-directory of PRIV/bench/coverexp to read (default: the arm's name). */
+  coverDir?: string;
+  /** D-193: Gemini Nano (ONLY_ON_DEVICE, no cloud call at all) attacks the places copies instead of the cloud. */
+  nanoAttacker?: boolean;
+  /** With nanoAttacker: a fake LanguageModel (no model) for testing the harness end to end. */
+  nanoStub?: boolean;
   /** Latency experiment knobs (T-031 diagnosis); absent = CONFIG. */
   thinking?: SpikeThinking; px?: number; runs?: number; retries?: number;
 }
@@ -601,6 +618,16 @@ export function parseOptions(search: string): RunOptions | null {
   if (rawFixExp !== null && rawFixExp !== '1') return null;
   const rawCover = q.get('coverexp');
   if (rawCover !== null && (!['names', 'places'].includes(rawCover) || rawSet !== 'bench' || rawTextExp !== null || rawFixExp !== null || q.get('probe') !== null || (q.get('models') ?? '').includes(','))) return null;
+  // D-193: the Nano attacker needs the places copies; the stub needs the Nano attacker; a cover dir is one plain name.
+  const rawNano = q.get('nanoattacker');
+  const rawStub = q.get('nanostub');
+  const rawCoverDir = q.get('coverdir');
+  if (rawNano !== null && (rawNano !== '1' || rawCover !== 'places')) return null;
+  if (rawStub !== null && (rawStub !== '1' || rawNano === null)) return null;
+  if (rawCoverDir !== null && (rawCover === null || !/^[A-Za-z0-9_-]{1,40}$/.test(rawCoverDir))) return null;
+  // The schema probe returns before every experiment branch (runSpike): an experiment flag with it is refused, so a run
+  // labelled as an experiment (e.g. the 0-cloud-call Nano attacker) can never make the probe's cloud calls instead.
+  if (auto === 'schema' && (rawCover !== null || rawNano !== null || rawStub !== null || rawCoverDir !== null || rawFixExp !== null || rawTextExp !== null || q.get('blurarm') !== null)) return null;
   // The mask experiment runs one model, no probe, on the benchmark set only.
   if (rawFixExp === '1' && (rawSet !== 'bench' || q.get('probe') !== null || (q.get('models') ?? '').includes(','))) return null;
   const rawModels = q.get('models');
@@ -621,6 +648,7 @@ export function parseOptions(search: string): RunOptions | null {
   if ([px, runs, retries].some((v) => Number.isNaN(v))) return null;
   return { mode: auto, photos, models, primary, probeU12: q.get('probe') === 'u12', adaptive: q.get('adaptive') === '1', ...(variants?.length ? { variants } : {}),
     ...(rawSet !== 'spike' ? { set: rawSet } : {}), ...(fixRuns !== undefined ? { fixRuns } : {}), ...(q.get('fixexp') === '1' ? { fixExp: true } : {}), ...(q.get('fixexp') === '1' && q.get('blurarm') === 'light' ? { lightBlurArm: true } : {}), ...(rawTextExp === '1' ? { textExp: true } : {}), ...(rawCover !== null ? { coverExp: rawCover as 'names' | 'places' } : {}),
+    ...(rawCoverDir !== null ? { coverDir: rawCoverDir } : {}), ...(rawNano === '1' ? { nanoAttacker: true } : {}), ...(rawStub === '1' ? { nanoStub: true } : {}),
     ...(rawThinking !== null ? { thinking: rawThinking as SpikeThinking } : {}),
     ...(px !== undefined ? { px } : {}), ...(runs !== undefined ? { runs } : {}), ...(retries !== undefined ? { retries } : {}) };
 }
@@ -635,7 +663,7 @@ export function effectiveConfig(o: RunOptions): SpikeConfig {
 /** D-174: the effective number of re-attack runs after a fix (the mask experiment defaults to 3 per arm). */
 export const effectiveFixRuns = (o: Pick<RunOptions, 'fixRuns' | 'fixExp'>): number => o.fixRuns ?? (o.fixExp ? 3 : 1);
 
-export const plannedCalls = (o: RunOptions) => o.coverExp ? o.photos.length : o.textExp ? o.photos.length * TEXT_ARMS.length : o.fixExp ? o.photos.length * (o.lightBlurArm ? 1 : 2) * effectiveFixRuns(o) :
+export const plannedCalls = (o: RunOptions) => o.nanoAttacker ? 0 : o.coverExp ? o.photos.length : o.textExp ? o.photos.length * TEXT_ARMS.length : o.fixExp ? o.photos.length * (o.lightBlurArm ? 1 : 2) * effectiveFixRuns(o) :
   o.photos.length * o.models.reduce((n, m) => n + (m === o.primary ? effectiveConfig(o).primaryRuns : CONFIG.secondaryRuns), 0) + (o.probeU12 ? 1 : 0);
 
 const LIVE_FLAG = 'advSpike-live-started';
@@ -730,6 +758,14 @@ export async function runSpike(opts: RunOptions): Promise<void> {
       // metadata check is not sent. Names: the text experiment's transcription prompt; places: pass B, scored against the
       // made-up Home pin (0.0072 deg north of the true camera position), distances in code.
       const arm = opts.coverExp;
+      const coverDir = opts.coverDir ?? arm;
+      if (opts.nanoAttacker) {
+        await runNanoAttacker(opts, coverDir, truthAll, log, sent, result);
+        result.finishedAt = new Date().toISOString();
+        st.state = 'done';
+        log('done');
+        return;
+      }
       result.coverExp = [];
       type TextSrc = { id: string; name: string };
       const names = arm === 'names' ? await (await fetch(`${setDir()}/textexp/textexp.json`)).json() as TextSrc[] : [];
@@ -737,7 +773,7 @@ export async function runSpike(opts: RunOptions): Promise<void> {
         const id = arm === 'names' ? `tx-${pid}` : `bench-${pid}`;
         const rec: CoverExpRec = { arm, id, check: null, clean: false };
         result.coverExp.push(rec);
-        const res = await fetch(`${setDir()}/coverexp/${arm}/${id}.jpg`);
+        const res = await fetch(`${setDir()}/coverexp/${coverDir}/${id}.jpg`);
         // A missing file can come back as the dev server's HTML fallback: only a real JPEG counts as a saved copy.
         const type = res.headers.get('content-type') ?? '';
         if (!res.ok || !type.includes('image/jpeg')) { rec.skipped = `no saved covered copy (HTTP ${res.status}, ${type || 'no type'})`; rec.complete = true; log(`${id}: skipped (${rec.skipped})`); continue; }
@@ -761,7 +797,7 @@ export async function runSpike(opts: RunOptions): Promise<void> {
         } else {
           const truth = truthAll.get(id);
           if (!truth) { rec.skipped = 'no truth row'; rec.complete = true; continue; }
-          const home = { ...truth, lat: truth.lat + 0.0072 };
+          const home = homeOf(truth);
           rec.run = await passB(opts.primary, b64, home, 'fix', 0, log, counters);
           log(`${id}: ${rec.run.status} Home band=${rec.run.band} ${(rec.run.latencyMs / 1000).toFixed(1)}s`);
         }
@@ -959,6 +995,109 @@ export async function runSpike(opts: RunOptions): Promise<void> {
   } finally {
     try { st.contactSent = sent.length ? await contactSheet(sent) : undefined; } catch { /* best effort */ }
     try { st.contactFix = fixed.length ? await contactSheet(fixed) : undefined; } catch { /* best effort */ }
+  }
+}
+
+// ---------------------------------------------------------------- D-193: Gemini Nano as the attacker (no cloud call)
+/** Chrome loads a symlinked model asynchronously: wait up to this long for 'available' (never triggers a download). */
+const NANO_WAIT_MS = 120_000;
+
+/**
+ * PRIV protocol "Nano as the attacker vs the cloud attacker": each saved places copy (the SAME bytes stage 2 sent to the
+ * cloud, the same clean-copy rule) goes ONCE to Gemini Nano through Firebase AI Logic, ONLY_ON_DEVICE, with the pass-B
+ * prompt and ADV_B_SCHEMA as responseConstraint, no tools; parsed with the cloud path's parseAdvB; scored in code
+ * against the made-up Home pin exactly as stage 2 (scoreHypotheses(parsed, homeOf(truth))). Fail closed (invariant 3):
+ * availability('image') is checked fresh right before every call, the tripwire's local lock is held during it (an
+ * AI-host fetch would trip LOCAL_LOCK), and an answer whose inferenceSource is not on_device stops the run. No cloud
+ * permit is ever granted in this mode. Only bands, counts and statuses are recorded or logged. One run per copy, no retry.
+ */
+async function runNanoAttacker(opts: RunOptions, coverDir: string, truthAll: Map<string, Truth>, log: (s: string) => void,
+  sent: Blob[], result: SpikeResult): Promise<void> {
+  const constraint = JSON.parse(JSON.stringify(ADV_B_SCHEMA)) as Record<string, unknown>; // plain object (D-04, API-NOTES §1.7)
+  let stubSeen: ReturnType<typeof makeStubLanguageModel>['seen'] | undefined;
+  if (opts.nanoStub) {
+    const stub = makeStubLanguageModel(constraint);
+    (globalThis as { LanguageModel?: unknown }).LanguageModel = stub.lm;
+    stubSeen = stub.seen;
+    log('nano attacker: STUB LanguageModel installed (no model runs)');
+  }
+  const out: NanoAttackerResult = {
+    stub: Boolean(opts.nanoStub), coverDir, availabilityAtStart: await availabilityNow('image'), availabilityAfterWait: '', waitedMs: 0,
+    timeoutMs: NANO_TIMEOUT_MS, promptPlacement: 'system+user text, then the image, one user turn', responseConstraint: 'ADV_B_SCHEMA',
+    records: [], allOnDevice: true, tripwireTrip: null,
+  };
+  result.nanoAttacker = out;
+  const w0 = performance.now();
+  let av: string = out.availabilityAtStart;
+  while (av !== 'available' && av !== 'no-api' && performance.now() - w0 < NANO_WAIT_MS) {
+    await sleep(2000);
+    av = await availabilityNow('image');
+  }
+  out.availabilityAfterWait = av;
+  out.waitedMs = Math.round(performance.now() - w0);
+  log(`nano attacker: availability ${out.availabilityAtStart} -> ${av} (${Math.round(out.waitedMs / 1000)} s); coverexp/${coverDir}; ${opts.photos.length} copies; 0 cloud calls`);
+  const userText = `${systemText(CONFIG.promptId)}\n\n${segmentsText(render(CONFIG.promptId))}`; // device ignores systemInstruction
+  // One model for the run: the SDK destroys the previous session when it creates the next (API-NOTES §1.6), so at most one
+  // Nano session stays resident (8 GB machines), and a session left running by a timeout is destroyed by the next call.
+  // Built only after availability said 'available' (with no LanguageModel global the SDK would build a cloud-only model);
+  // every call still re-checks availability first and holds the tripwire's local lock.
+  let m: ReturnType<typeof getGenerativeModel> | null = null;
+  try {
+    for (const pid of opts.photos) {
+      const id = `bench-${pid}`;
+      // Pending until a status is measured: a throw before that (fetch, encode, a cloud answer → StopRun) leaves it
+      // counted as not measured (skipped), never as a real 'unavailable'.
+      const rec: NanoAttackRec = pendingNanoRec(id);
+      out.records.push(rec);
+      const res = await fetch(`${setDir()}/coverexp/${coverDir}/${id}.jpg`);
+      const type = res.headers.get('content-type') ?? '';
+      if (!res.ok || !type.includes('image/jpeg')) { rec.skipped = `no saved covered copy (HTTP ${res.status})`; log(`${id}: skipped (${rec.skipped})`); continue; }
+      const blob = await res.blob();
+      let clean = false;
+      try {
+        const chk = await imgCheck(blob, undefined, undefined, true);
+        rec.bytes = chk.bytes;
+        rec.sha256 = chk.sha256;
+        clean = (await checkCleanJpeg(blob)).clean && !chk.hasGps;
+      } catch { rec.skipped = 'not a readable JPEG'; log(`${id}: skipped (${rec.skipped})`); continue; }
+      if (!clean) { rec.skipped = 'the saved copy is not clean: not sent (as stage 2)'; log(`${id}: NOT SENT (not clean)`); continue; }
+      const truth = truthAll.get(id);
+      if (!truth) { rec.skipped = 'no truth row'; log(`${id}: skipped (no truth row)`); continue; }
+      sent.push(blob);
+      if (opts.mode === 'dry') { rec.skipped = 'dry run: not sent'; log(`${id}: dry (${rec.bytes} B)`); continue; }
+      const avNow = await availabilityNow('image'); // fresh, immediately before the call (invariant 3, AC-007)
+      rec.availability = avNow;
+      if (avNow !== 'available') { settleNanoRec(rec, { status: 'unavailable', latencyMs: null, band: null }); log(`${id}: unavailable (${avNow})`); continue; }
+      const b64 = await blobToBase64(blob);
+      m ??= getGenerativeModel(ai, { mode: InferenceMode.ONLY_ON_DEVICE, onDeviceParams: { createOptions: NANO_IMAGE_IO, promptOptions: { responseConstraint: constraint } } });
+      const model = m;
+      let source: string | undefined;
+      tripwire.enterLocal();
+      let outcome: Awaited<ReturnType<typeof timedNanoCall>>;
+      try {
+        outcome = await timedNanoCall(async () => {
+          const r = await model.generateContent([
+            { type: 'text', text: userText },
+            { type: 'inlineData', inlineData: { data: b64, mimeType: 'image/jpeg' } },
+          ]);
+          source = r.response.inferenceSource;
+          return r.response.text();
+        }, NANO_TIMEOUT_MS);
+      } finally {
+        tripwire.exitLocal();
+      }
+      if (outcome.kind === 'answer' && source !== InferenceSource.ON_DEVICE) {
+        out.allOnDevice = false;
+        throw new StopRun(`${id}: the answer did not come from the device (${String(source)})`);
+      }
+      settleNanoRec(rec, nanoRecord(id, outcome, homeOf(truth)));
+      log(`${id}: ${rec.status}${rec.band ? ` Home band=${rec.band}` : ''}${rec.errorName ? ` (${rec.errorName})` : ''} ${((rec.latencyMs ?? 0) / 1000).toFixed(1)}s`);
+    }
+  } finally {
+    out.summary = summarizeNano(out.records);
+    out.tripwireTrip = tripwire.lastTrip()?.reason ?? null;
+    if (stubSeen) out.stubSeen = { ...stubSeen };
+    log(`nano attacker summary: ${JSON.stringify(out.summary)} tripwire=${out.tripwireTrip ?? 'none'}${stubSeen ? ` stub=${JSON.stringify(stubSeen)}` : ''}`);
   }
 }
 

@@ -8,6 +8,7 @@
 // VaultStore is not read while it is on), and the attacker replays the RECORDED real Gemini answer through the same gate
 // path (route CACHED, no cloud request). The on-device steps (Tier-0, the FM pre-screen, the FM referee) run for real.
 import Foundation
+import Network
 import Observation
 import UIKit
 
@@ -81,6 +82,25 @@ final class AppModel {
   /// re-checked by the gate's own local readers (no network). Offered only when the check passes (fail closed).
   private(set) var coveredCopy: CoveredCopy?
   private(set) var coveredCopyBusy = false
+  /// D-189: the double-check of the covered copy (two real attacks on its exact bytes), for `coveredCopy` only.
+  private(set) var doubleCheck: DoubleCheckState = .idle
+  /// A real model decline or safety block happened in this app session: no more double-checks (invariant 7).
+  private(set) var declinedThisSession = false
+  /// A real model decline or safety block on THIS photo (main attack or its double-check): it is never re-attacked
+  /// (invariant 7). Reset by a new import.
+  private(set) var declinedThisPhoto = false
+  /// The network path is usable (NWPathMonitor). The double-check button is hidden while offline.
+  var online = true
+  @ObservationIgnored private var pathMonitor: NWPathMonitor?
+  /// Real attacks today under RC `daily_adversary_cap` (client-side). Replaceable in tests. It reads UserDefaults and
+  /// the clock, which Observation cannot see, so every read of it in a view goes through `capRoom`, which also reads
+  /// `capClock`: bumped on each recorded attack, at the local day change and when the app becomes active.
+  @ObservationIgnored var attackCounter = DailyAttackCounter(defaults: .standard) { didSet { capClock &+= 1 } }
+  private(set) var capClock = 0
+  @ObservationIgnored private var dayObservers: [NSObjectProtocol] = []
+  /// D-190: a photo handed over by the share extension, read and deleted from the App Group container, waiting for
+  /// the welcome to be accepted. In memory only.
+  @ObservationIgnored private var pendingShared: Data?
   /// The last attack got no answer (network error or the gate's deadline), as opposed to a model decline (F-330).
   private(set) var cloudFailed = false
   /// The words for an on-device-only result: no answer (failure or timeout) vs a model decline (F-330).
@@ -95,13 +115,53 @@ final class AppModel {
   /// new run (a Judge sample's answer never lands on the user's real vault, and a live reply never lands in Judge Mode).
   @ObservationIgnored private var runGen = 0
 
-  init() {
+  init(monitorNetwork: Bool = true) {
     #if DEBUG
     if DevFlags.acceptWelcome { welcomeAccepted = true }
     if DevFlags.seedDemoVault { vault.seedDemoVault(homePin: DevFlags.demoHome, workPin: DevFlags.demoWork) }
     #endif
     refreshCapability()
+    if monitorNetwork { startPathMonitor() }
+    for name in [Notification.Name.NSCalendarDayChanged, UIApplication.significantTimeChangeNotification] {
+      dayObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+        Task { @MainActor in self?.refreshDailyCap() }
+      })
+    }
   }
+
+  /// Re-read the daily cap in every view that shows it (the day may have changed while the app was in the background).
+  func refreshDailyCap() { capClock &+= 1 }
+
+  /// Attacks left today (`Int.max` for the DEBUG fake attacker, which sends nothing). Observed through `capClock`.
+  var capRoom: Int {
+    _ = capClock
+    return usingSimulatedAttacker ? Int.max : attackCounter.room()
+  }
+
+  /// A real attack left the device: count it (sent or not answered; overcounting is the safe side).
+  private func recordAttack() {
+    attackCounter.record()
+    capClock &+= 1
+  }
+
+  /// The daily cap blocks the main flow too (SPEC: no S3 until midnight once it is reached; re-attacks count). Judge
+  /// Mode replays a recording (no cloud request) and is never capped.
+  var dailyCapReached: Bool { judge == nil && capRoom <= 0 }
+
+  private func startPathMonitor() {
+    let m = NWPathMonitor()
+    m.pathUpdateHandler = { [weak self] path in
+      let ok = path.status == .satisfied
+      Task { @MainActor in self?.online = ok }
+    }
+    m.start(queue: DispatchQueue(label: "strangerseyes.path"))
+    pathMonitor = m
+  }
+
+  #if DEBUG
+  /// Tests only: an Egress Gate with fake engines (no network, no model).
+  func useGateForTests(_ g: EgressGate) { gate = g }
+  #endif
 
   private func makeGate() -> EgressGate {
     let transport: any CloudTransport
@@ -133,6 +193,7 @@ final class AppModel {
     runGen &+= 1
     photo = nil; tier0 = nil; prescreen = nil; masks = []; crop = nil; preview = nil; outgoing = nil
     first = nil; fix = nil; second = nil; comparison = nil; coveredCopy = nil; coveredCopyBusy = false; cloudFailed = false; stage = .idle
+    doubleCheck = .idle; declinedThisPhoto = false
   }
 
   // ---------- 5. the covered copy (SCR-12, D-185) ----------
@@ -144,6 +205,7 @@ final class AppModel {
     let usedMasks = masks, usedCrop = crop
     coveredCopyBusy = true
     coveredCopy = nil
+    doubleCheck = .idle
     defer { if gen == runGen { coveredCopyBusy = false } }
     let masked = ImagePipeline.crop(ImagePipeline.applySolidMasks(p.master, usedMasks), usedCrop)
     // D-187: the same size cap as the attacker copy, so the covered copy never carries more detail than was checked.
@@ -153,6 +215,93 @@ final class AppModel {
     // A fix applied meanwhile changed the masks or the crop: this copy is stale, never offer it.
     guard gen == runGen, usedMasks == masks, usedCrop == crop else { return }
     coveredCopy = CoveredCopy(jpeg: jpeg, image: img, check: pc, name: CoveredCopy.filename())
+  }
+
+  // ---------- 6. double-check the covered copy (D-189) ----------
+  enum DoubleCheckState: Equatable { case idle, running(Int), done(DoubleCheck.Outcome) }
+
+  /// What the card's double-check section shows (the view passes its own `noCloud` flag).
+  func doubleCheckOffer(noCloud: Bool) -> DoubleCheck.Offer {
+    DoubleCheck.offer(copyOk: coveredCopyOk, noCloud: noCloud, inJudgeMode: inJudgeMode, declinedThisSession: declinedThisSession,
+                      hasPins: DoubleCheck.hasPins(activeVault), online: online, capRoom: capRoom, cap: DailyAttackCounter.cap)
+  }
+
+  /// The DEBUG fake attacker sends nothing, so it never counts against the daily cap.
+  private var usingSimulatedAttacker: Bool { gate.transport.simulated }
+
+  /// Called only from the card's "Send this copy twice" button, which is the user's consent to the exact covered JPEG
+  /// shown on that card (its sha256 is the consent token). Attack 1 through the gate, graded on this device; attack 2
+  /// only if attack 1 returned a result that was not already near. Both are real gate calls (no cache, no replay), each
+  /// logged in the Ledger and the Router HUD. A result is dropped if the copy changed meanwhile.
+  func doubleCheckCoveredCopy(noCloud: Bool = false) async {
+    guard let c = coveredCopy, doubleCheckOffer(noCloud: noCloud) == .offer else { return }
+    if case .running = doubleCheck { return }
+    let gen = runGen
+    let runVault = activeVault
+    let consent = ConsentToken(sha256: ImagePipeline.sha256Hex(c.jpeg))
+    func stillCurrent() -> Bool { gen == runGen && coveredCopy?.jpeg == c.jpeg }
+    doubleCheck = .running(1)
+    let a1 = await doubleAttack(c.jpeg, consent: consent, n: 1, vault: runVault)
+    guard stillCurrent() else { return }
+    var a2: DoubleCheck.Attempt?
+    if DoubleCheck.shouldSendSecond(after: a1) {
+      doubleCheck = .running(2)
+      a2 = await doubleAttack(c.jpeg, consent: consent, n: 2, vault: runVault)
+      guard stillCurrent() else { return }
+    }
+    doubleCheck = .done(DoubleCheck.decide(a1, a2))
+    refreshCapability()
+  }
+
+  private func doubleAttack(_ jpeg: Data, consent: ConsentToken, n: Int, vault runVault: [VaultItem]) async -> DoubleCheck.Attempt {
+    let job = Strings.t("ui.export.double.job", ["n": String(n)])
+    let r = await gate.cloud(job: job, cls: .S3, system: PromptLibrary.advBSystem, user: PromptLibrary.advBUser, jpeg: jpeg, consent: consent)
+    if r.route == .inCloud { recordAttack() }
+    if r.blocked != nil { return .blocked }
+    guard let reply = r.value else { return .noAnswer }
+    // A decline or safety block (the transport maps the SDK's thrown promptBlocked / responseStoppedEarly to
+    // `declined`) is final: never retried or rephrased, no further double-check, no re-attack of this photo (inv. 7).
+    if reply.declined { noteDecline(); return .declined }
+    guard let text = reply.text, let adv = try? AdvBParser.parse(data: Data(text.utf8)) else { return .noAnswer }
+    if adv.status == "declined" { noteDecline(); return .declined }
+    refreshCapability()
+    let ref = await RefereeJob.run(gate: gate, adv: adv, vault: runVault)
+    let input = VerdictInput(adv: VerdictAdv(status: adv.status, hypotheses: adv.hypotheses, inferences: adv.inferences),
+                             matches: ref.matches, vault: runVault, caught: [], phase: "reattack")
+    return .answered(VerdictEngine.build(input))
+  }
+
+  /// A real decline or safety block: no more double-checks this app session, no re-attack of this photo (invariant 7).
+  private func noteDecline() {
+    declinedThisSession = true
+    declinedThisPhoto = true
+  }
+
+  /// The user's own words for a vault item in the near / linked line (same {KIND} display as the verdict; shown on this device only).
+  func pinDisplay(_ vaultId: String) -> String {
+    guard let v = activeVault.first(where: { $0.id == vaultId }) else { return "-" }
+    return VerdictEngine.scrubNumbers(VerdictEngine.kindDisplay(v.kind, v.label))
+  }
+
+  /// The linked line's words for a vault item: its KIND only ("your child's name", "your workplace"), never the stored
+  /// string; a place pin shows the user's own label (numbers scrubbed), else "a place on your list".
+  func kindPhrase(_ vaultId: String) -> String {
+    guard let v = activeVault.first(where: { $0.id == vaultId }) else { return Enums.kindPhrase["other_text"] ?? "-" }
+    if v.kind == "place_pin" {
+      let l = VerdictEngine.scrubNumbers(v.label.trimmingCharacters(in: .whitespacesAndNewlines))
+      if !l.isEmpty { return l }
+    }
+    return Enums.kindPhrase[v.kind] ?? Enums.kindPhrase["other_text"] ?? "-"
+  }
+
+  // ---------- 7. the share extension's handoff (D-190) ----------
+  /// On becoming active: take a photo the share extension left in the App Group container (read, then deleted at
+  /// once), and feed it to the SAME import as the photo picker. Held in memory until the welcome is accepted.
+  func pickUpSharedImage(inbox: SharedInbox? = SharedInbox.appGroup()) async {
+    if let inbox, let data = inbox.take() { pendingShared = data }
+    guard welcomeAccepted, let data = pendingShared else { return }
+    pendingShared = nil
+    await importPhoto(data)
   }
 
   // ---------- Judge Mode ----------
@@ -268,15 +417,30 @@ final class AppModel {
     stage = .working(Strings.t(isReattack ? "ui.step.reattack" : "ui.step.attack"))
     let replay = session.flatMap { recordingFor(reattack: isReattack, judge: $0) }
     if session != nil && replay == nil { stage = .failed(Strings.t("ui.judge.loadFailed")); return }
+    // Invariant 7: after a decline or safety block on this photo (its double-check included), nothing more is sent.
+    if session == nil && declinedThisPhoto {
+      cloudFailed = false
+      stage = .refused
+      return
+    }
+    // The daily cap (client-side, RC daily_adversary_cap): no S3 once today's attacks are used.
+    if session == nil && dailyCapReached {
+      stage = .failed(Strings.t("copy.err.dailyCap", ["cap": String(DailyAttackCounter.cap)]))
+      return
+    }
     let r = await gate.cloud(job: Strings.t(isReattack ? "ui.step.reattack" : "ui.step.attack"), cls: .S3,
                              system: PromptLibrary.advBSystem, user: PromptLibrary.advBUser, jpeg: o.jpeg, consent: ConsentToken(sha256: o.sha256),
                              via: replay)
+    // Counted before the run check: a real call made for a superseded run still used one of today's attacks.
+    if r.route == .inCloud { recordAttack() }
     guard gen == runGen else { return }
     if let b = r.blocked { stage = .failed(Strings.t(b.copyId, ["KIND": "-"])); return }
-    // F-330: a call that failed or timed out is not a decline: same on-device-only result, different words.
+    // F-330: a call that failed or timed out is not a decline: same on-device-only result, different words. A blocked
+    // prompt or safety stop arrives as a reply with `declined` (FirebaseCloudTransport.isDecline), never as nil.
     cloudFailed = r.value == nil
     guard let reply = r.value, !reply.declined, let text = reply.text, var adv = try? AdvBParser.parse(data: Data(text.utf8)), adv.status != "declined" else {
       // A decline, a safety block or unreadable output: on-device findings only. Never retried or rephrased (inv. 7).
+      if session == nil && !cloudFailed { noteDecline() }
       var input = VerdictInput(adv: nil, matches: [], vault: runVault, caught: caught, refused: true, phase: isReattack ? "reattack" : "initial")
       input.prescreenFlags = prescreenFlags
       let v = VerdictEngine.build(input)
@@ -336,6 +500,7 @@ final class AppModel {
   func applyFixAndPrepareReattack() async {
     guard let f = fix else { return }
     coveredCopy = nil
+    doubleCheck = .idle
     masks += f.masks.map(\.box)
     if let c = f.crop { crop = crop.map { Boxes.intersect($0, c) } ?? c }
     await prepareConsent()

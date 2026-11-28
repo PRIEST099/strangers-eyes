@@ -10,15 +10,18 @@
 		06562FC66E10094817039CBF /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = EDEDB0BA147ABA396EE7AE5A /* FirebaseAILogic */; };
 		0850DDAE9DDCBF9E38773CF9 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 720C5939F8F1B7A058C23E4A /* FirebaseAppCheck */; };
 		0C5666FFAD024E59461F1D83 /* Fuzzy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FB6455BB8470E0D75468C0E /* Fuzzy.swift */; };
+		1212A58F0E1337C954A8BB45 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A0BB54E702DCF13DFBEF10 /* ShareViewController.swift */; };
 		16E7E92D247DF7779105F2B1 /* JudgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C12F13EF61219537EE70F9 /* JudgeTests.swift */; };
 		1D963B17A4513804AE095CFC /* BenchRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99423033E27DE2B0C964673D /* BenchRunner.swift */; };
 		26E440DD1C43D3DA2DFC73CF /* VaultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0BBABF31F98D340F3589721 /* VaultView.swift */; };
 		2B47EF63041E2901B0CF8633 /* ExportTimeoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1898E9A5043DF20BEBA910B /* ExportTimeoutTests.swift */; };
 		306D260B2F44FBC749ED2677 /* samples in Resources */ = {isa = PBXBuildFile; fileRef = 62AD59ACB6BA662580D2329B /* samples */; };
+		3769387471EE207AF26937D8 /* DoubleCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA91E76D54348B1F90AA6157 /* DoubleCheckTests.swift */; };
 		393C286D42134733FACC7781 /* VaultScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06835AE21BED5E8E0192765 /* VaultScan.swift */; };
 		3A3281D7F26629BA43CD775D /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 404CB8537CD6A08E70C8620B /* GoogleService-Info.plist */; };
 		3AF4316777D4610881E7E159 /* RefereeJob.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A990D87611C9E7FA9A4AD15 /* RefereeJob.swift */; };
 		3D7D1BBD9BDF486A2AB31201 /* Geo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439DB51622FBBCB8527FA2AA /* Geo.swift */; };
+		3E753AB774D33B8B09054750 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1B737782E2092AF4F5799478 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		3E932B6F81909108BA0870C2 /* PrescreenJob.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB1EC44A7CF64674FEFD925 /* PrescreenJob.swift */; };
 		4569A75E5608539C1E60D2E8 /* JudgeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2536DB38A6D337C421B07F6 /* JudgeViews.swift */; };
 		4EE81AF51C99DE3D0525E141 /* BundleResourcesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8A748692F4D7F3447D89A93 /* BundleResourcesTests.swift */; };
@@ -27,17 +30,21 @@
 		7244836AEFD3409B2AD0E0BB /* PromptLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ECD138E41068A5E099A1115 /* PromptLibrary.swift */; };
 		731CC2F40764FF0598233DE6 /* StrangersEyesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51379D8501083B55D1669F3C /* StrangersEyesApp.swift */; };
 		7633DA3209E9939CAEBA7013 /* Generables.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E34909F6F201BC1A0E182F7 /* Generables.swift */; };
+		804C9B5BEF08DD4E8DB3F2CB /* strings in Resources */ = {isa = PBXBuildFile; fileRef = 0245E645A8C092E2F90E6AAC /* strings */; };
 		80F1C53461ED9A8DDCCCB7AD /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A12E9051AC25A834EF29144 /* ContentView.swift */; };
 		8A3B28D6DF2977F9D9BEE167 /* testvectors in Resources */ = {isa = PBXBuildFile; fileRef = 59896B03499FF23507846539 /* testvectors */; };
 		8BB6F9E02FFB849F1338373A /* FixPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93B3DBDFB94E2AAB4665515D /* FixPlan.swift */; };
 		9628AA7185247DC25EF60073 /* FlowViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1A03431B4679B6BAD9BE6B /* FlowViews.swift */; };
 		97A18847E49B7BFC3C471784 /* VectorSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F14C5EDC8C60AA2992EB73A /* VectorSupport.swift */; };
 		991A51865982BBEE0D15EB62 /* prompts in Resources */ = {isa = PBXBuildFile; fileRef = 8270A0AA799604672292571F /* prompts */; };
+		9B62EBBC1AF2FD58226CC150 /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = D970ACE14CF912AEC0A968BC /* SharedInbox.swift */; };
 		A09299289B0CC08498E79FDB /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 929507E282FD6939FBCC0DAB /* FirebaseAuth */; };
+		A3724FFE52FA476FB5EFD98C /* DoubleCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1FE64C99EDD2F7F2F2CFFB1 /* DoubleCheck.swift */; };
 		ADADADEDEDA180C6E5748E60 /* Tier0.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6356566AA62389B7665B318B /* Tier0.swift */; };
 		BDC84980F6F16065B21EA28A /* remoteconfig.template.json in Resources */ = {isa = PBXBuildFile; fileRef = 2783217B2C297DACCEC160C9 /* remoteconfig.template.json */; };
 		C2E5C624483F170FB9B87C09 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2387C3A3F8D3002058E1DD89 /* AppModel.swift */; };
 		C3929CB554BC7B3A9DDA3453 /* EgressGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE6C8F453FF76AEC4A74511D /* EgressGate.swift */; };
+		C7DE5A27F70278965EE63FC3 /* Strings.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF971138E8E97F332A0C93F7 /* Strings.swift */; };
 		D652D24A5EBEB92BDD91546F /* FirebaseRemoteConfig in Frameworks */ = {isa = PBXBuildFile; productRef = 122C87FFD674776A6AB45614 /* FirebaseRemoteConfig */; };
 		D92E1F57B4B7338E7F76016F /* JudgeSamples.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F2F0107ABC693AB11C2478F /* JudgeSamples.swift */; };
 		DE8F3EC2B4EB05707D817152 /* DemoFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 470DC626A393A8C9A92E1E29 /* DemoFlowUITests.swift */; };
@@ -51,6 +58,7 @@
 		E84A972B18B9FA97728CA374 /* FakeAdversary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 146112582AE7C6576E38A980 /* FakeAdversary.swift */; };
 		EDA5902C6E35CB4B556FB704 /* Boxes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14642B204BE0924B8EEC6EFB /* Boxes.swift */; };
 		F15C6DFBF459B391EB6D430B /* Referee.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4860B9D1735478C40B362C /* Referee.swift */; };
+		F25934AB12164FFA1C2B107B /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = D970ACE14CF912AEC0A968BC /* SharedInbox.swift */; };
 		F4E8D89913B9D01006D4C149 /* AdvBParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 760764294A12130FC075DB76 /* AdvBParser.swift */; };
 		F9E111BF877217BCA1CC6CC4 /* Ledger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A61A26356EB1F5296129FCF0 /* Ledger.swift */; };
 		FC03EBBFE48AA48E42032AF1 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEB7F65308DF6622FDD5E96A /* VaultStore.swift */; };
@@ -64,6 +72,13 @@
 			remoteGlobalIDString = B11EA12CE1D2A35D27029430;
 			remoteInfo = StrangersEyes;
 		};
+		9E83D7AF2D3569E90698E563 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 74467C7C9DDC102A6CAF875F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7734D0F2A756F9DFAF8CF88F;
+			remoteInfo = ShareExtension;
+		};
 		FBEE63ABCA671B14FCEF8F24 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 74467C7C9DDC102A6CAF875F /* Project object */;
@@ -73,16 +88,32 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		45B26805EE2C8753F5D9CCA0 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				3E753AB774D33B8B09054750 /* ShareExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		0245E645A8C092E2F90E6AAC /* strings */ = {isa = PBXFileReference; lastKnownFileType = folder; name = strings; path = ../shared/strings; sourceTree = SOURCE_ROOT; };
 		0B636D70BF26DC725BFB9F2C /* StrangersEyesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = StrangersEyesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		146112582AE7C6576E38A980 /* FakeAdversary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeAdversary.swift; sourceTree = "<group>"; };
 		14642B204BE0924B8EEC6EFB /* Boxes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boxes.swift; sourceTree = "<group>"; };
 		1A579CF6642F1D041378F907 /* StrangersEyesUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = StrangersEyesUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		1B737782E2092AF4F5799478 /* ShareExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1D4860B9D1735478C40B362C /* Referee.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Referee.swift; sourceTree = "<group>"; };
 		2387C3A3F8D3002058E1DD89 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		2783217B2C297DACCEC160C9 /* remoteconfig.template.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = remoteconfig.template.json; sourceTree = "<group>"; };
 		2A990D87611C9E7FA9A4AD15 /* RefereeJob.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefereeJob.swift; sourceTree = "<group>"; };
+		31A0BB54E702DCF13DFBEF10 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		3558ABBEB6B6B928F645CF63 /* ImagePipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagePipeline.swift; sourceTree = "<group>"; };
 		3C783482B23342248085362C /* Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Types.swift; sourceTree = "<group>"; };
 		3F14C5EDC8C60AA2992EB73A /* VectorSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VectorSupport.swift; sourceTree = "<group>"; };
@@ -93,6 +124,7 @@
 		44B4892BDDB3BC5ACF65E4A8 /* SchemaFromJSON.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaFromJSON.swift; sourceTree = "<group>"; };
 		470DC626A393A8C9A92E1E29 /* DemoFlowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoFlowUITests.swift; sourceTree = "<group>"; };
 		51379D8501083B55D1669F3C /* StrangersEyesApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrangersEyesApp.swift; sourceTree = "<group>"; };
+		57CFB8282220051BA588CA24 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		59896B03499FF23507846539 /* testvectors */ = {isa = PBXFileReference; lastKnownFileType = folder; name = testvectors; path = ../shared/testvectors; sourceTree = SOURCE_ROOT; };
 		5AB1EC44A7CF64674FEFD925 /* PrescreenJob.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrescreenJob.swift; sourceTree = "<group>"; };
 		5ECD138E41068A5E099A1115 /* PromptLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptLibrary.swift; sourceTree = "<group>"; };
@@ -112,7 +144,10 @@
 		AD1A03431B4679B6BAD9BE6B /* FlowViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowViews.swift; sourceTree = "<group>"; };
 		AF5593D2C5C0C671455A22F8 /* Verdict.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Verdict.swift; sourceTree = "<group>"; };
 		B47ED236D06E3E7395D81AD0 /* GateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateTests.swift; sourceTree = "<group>"; };
+		BA91E76D54348B1F90AA6157 /* DoubleCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoubleCheckTests.swift; sourceTree = "<group>"; };
+		C1FE64C99EDD2F7F2F2CFFB1 /* DoubleCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoubleCheck.swift; sourceTree = "<group>"; };
 		D8A748692F4D7F3447D89A93 /* BundleResourcesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleResourcesTests.swift; sourceTree = "<group>"; };
+		D970ACE14CF912AEC0A968BC /* SharedInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedInbox.swift; sourceTree = "<group>"; };
 		EF971138E8E97F332A0C93F7 /* Strings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Strings.swift; sourceTree = "<group>"; };
 		F06835AE21BED5E8E0192765 /* VaultScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultScan.swift; sourceTree = "<group>"; };
 		F0BBABF31F98D340F3589721 /* VaultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultView.swift; sourceTree = "<group>"; };
@@ -153,6 +188,15 @@
 				470DC626A393A8C9A92E1E29 /* DemoFlowUITests.swift */,
 			);
 			path = StrangersEyesUITests;
+			sourceTree = "<group>";
+		};
+		1B94FAE29826D3C2142DCEA2 /* ShareExtension */ = {
+			isa = PBXGroup;
+			children = (
+				57CFB8282220051BA588CA24 /* Info.plist */,
+				31A0BB54E702DCF13DFBEF10 /* ShareViewController.swift */,
+			);
+			path = ShareExtension;
 			sourceTree = "<group>";
 		};
 		1C6F00B2615B9688B99942F3 /* Judge */ = {
@@ -228,6 +272,7 @@
 			children = (
 				D8A748692F4D7F3447D89A93 /* BundleResourcesTests.swift */,
 				FBA3E689CAA97B4E4C58DE82 /* CoreParityTests.swift */,
+				BA91E76D54348B1F90AA6157 /* DoubleCheckTests.swift */,
 				F1898E9A5043DF20BEBA910B /* ExportTimeoutTests.swift */,
 				B47ED236D06E3E7395D81AD0 /* GateTests.swift */,
 				86C12F13EF61219537EE70F9 /* JudgeTests.swift */,
@@ -257,6 +302,8 @@
 			isa = PBXGroup;
 			children = (
 				A3C6AAD0D8A9A2B12E43048F /* firebase buildathon */,
+				FC637F2E4D2E14D1163B6E7B /* Shared */,
+				1B94FAE29826D3C2142DCEA2 /* ShareExtension */,
 				4009417EB7DA5143A1B761DB /* StrangersEyes */,
 				543B358AACBA4B0EA015BF30 /* StrangersEyesTests */,
 				1675068E7A636840EAC70D1B /* StrangersEyesUITests */,
@@ -312,6 +359,7 @@
 			children = (
 				760764294A12130FC075DB76 /* AdvBParser.swift */,
 				14642B204BE0924B8EEC6EFB /* Boxes.swift */,
+				C1FE64C99EDD2F7F2F2CFFB1 /* DoubleCheck.swift */,
 				93B3DBDFB94E2AAB4665515D /* FixPlan.swift */,
 				3FB6455BB8470E0D75468C0E /* Fuzzy.swift */,
 				439DB51622FBBCB8527FA2AA /* Geo.swift */,
@@ -324,9 +372,18 @@
 			path = Core;
 			sourceTree = "<group>";
 		};
+		FC637F2E4D2E14D1163B6E7B /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				D970ACE14CF912AEC0A968BC /* SharedInbox.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		FD89ADDC29EBB0F21BB7083C /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				1B737782E2092AF4F5799478 /* ShareExtension.appex */,
 				AC2658BF9E9014B48154A6F2 /* StrangersEyes.app */,
 				0B636D70BF26DC725BFB9F2C /* StrangersEyesTests.xctest */,
 				1A579CF6642F1D041378F907 /* StrangersEyesUITests.xctest */,
@@ -355,6 +412,24 @@
 			productReference = 1A579CF6642F1D041378F907 /* StrangersEyesUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		7734D0F2A756F9DFAF8CF88F /* ShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 18BD12E4A9E186968DCDBFFB /* Build configuration list for PBXNativeTarget "ShareExtension" */;
+			buildPhases = (
+				A156131165E01E8FBD6DB6FD /* Sources */,
+				EB58B4A4F82A1B84145ABAF2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShareExtension;
+			packageProductDependencies = (
+			);
+			productName = ShareExtension;
+			productReference = 1B737782E2092AF4F5799478 /* ShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		7E00BA837E3248958940411C /* StrangersEyesTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = D983DA6B0C4152AC87EC2F48 /* Build configuration list for PBXNativeTarget "StrangersEyesTests" */;
@@ -381,10 +456,12 @@
 				C0F3974EE99846D913C7CEBE /* Sources */,
 				F2DCDBE9CBEC888B58B6E270 /* Resources */,
 				DBA248F407ED619BCEFDE4D2 /* Frameworks */,
+				45B26805EE2C8753F5D9CCA0 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				95E11490DA17E350EF3C3951 /* PBXTargetDependency */,
 			);
 			name = StrangersEyes;
 			packageProductDependencies = (
@@ -429,6 +506,7 @@
 			projectRoot = "";
 			targets = (
 				B11EA12CE1D2A35D27029430 /* StrangersEyes */,
+				7734D0F2A756F9DFAF8CF88F /* ShareExtension */,
 				7E00BA837E3248958940411C /* StrangersEyesTests */,
 				11891770384B23623126E050 /* StrangersEyesUITests */,
 			);
@@ -441,6 +519,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				8A3B28D6DF2977F9D9BEE167 /* testvectors in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EB58B4A4F82A1B84145ABAF2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				804C9B5BEF08DD4E8DB3F2CB /* strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -465,10 +551,21 @@
 			files = (
 				4EE81AF51C99DE3D0525E141 /* BundleResourcesTests.swift in Sources */,
 				E22B477BA60A6D1E36AD0D2B /* CoreParityTests.swift in Sources */,
+				3769387471EE207AF26937D8 /* DoubleCheckTests.swift in Sources */,
 				2B47EF63041E2901B0CF8633 /* ExportTimeoutTests.swift in Sources */,
 				E4077DB1F30849BDAE2C0AFB /* GateTests.swift in Sources */,
 				16E7E92D247DF7779105F2B1 /* JudgeTests.swift in Sources */,
 				97A18847E49B7BFC3C471784 /* VectorSupport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A156131165E01E8FBD6DB6FD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1212A58F0E1337C954A8BB45 /* ShareViewController.swift in Sources */,
+				9B62EBBC1AF2FD58226CC150 /* SharedInbox.swift in Sources */,
+				C7DE5A27F70278965EE63FC3 /* Strings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -481,6 +578,7 @@
 				1D963B17A4513804AE095CFC /* BenchRunner.swift in Sources */,
 				EDA5902C6E35CB4B556FB704 /* Boxes.swift in Sources */,
 				80F1C53461ED9A8DDCCCB7AD /* ContentView.swift in Sources */,
+				A3724FFE52FA476FB5EFD98C /* DoubleCheck.swift in Sources */,
 				C3929CB554BC7B3A9DDA3453 /* EgressGate.swift in Sources */,
 				E84A972B18B9FA97728CA374 /* FakeAdversary.swift in Sources */,
 				8BB6F9E02FFB849F1338373A /* FixPlan.swift in Sources */,
@@ -498,6 +596,7 @@
 				3AF4316777D4610881E7E159 /* RefereeJob.swift in Sources */,
 				E1F7B453C6967CAE66286BE8 /* RouterHUD.swift in Sources */,
 				E820F4860B9CBF5ABCA9D1FD /* SchemaFromJSON.swift in Sources */,
+				F25934AB12164FFA1C2B107B /* SharedInbox.swift in Sources */,
 				731CC2F40764FF0598233DE6 /* StrangersEyesApp.swift in Sources */,
 				5A8A3074F77F654F2D08D41E /* Strings.swift in Sources */,
 				ADADADEDEDA180C6E5748E60 /* Tier0.swift in Sources */,
@@ -525,6 +624,11 @@
 			target = B11EA12CE1D2A35D27029430 /* StrangersEyes */;
 			targetProxy = FBEE63ABCA671B14FCEF8F24 /* PBXContainerItemProxy */;
 		};
+		95E11490DA17E350EF3C3951 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7734D0F2A756F9DFAF8CF88F /* ShareExtension */;
+			targetProxy = 9E83D7AF2D3569E90698E563 /* PBXContainerItemProxy */;
+		};
 		A6542AC0CBBE0C5DE04EF362 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = B11EA12CE1D2A35D27029430 /* StrangersEyes */;
@@ -533,6 +637,24 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		0CB909564BAF68903CB43080 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Entitlements/ShareExtension.entitlements;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.strangerseyes.app.share;
+				PRODUCT_NAME = ShareExtension;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		106FA20E5EBEF06FDF942F35 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -554,6 +676,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Entitlements/StrangersEyes.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Strangers' Eyes";
@@ -752,6 +875,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Entitlements/StrangersEyes.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Strangers' Eyes";
@@ -770,9 +894,36 @@
 			};
 			name = Release;
 		};
+		FCC8364722A5671E3888AD12 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Entitlements/ShareExtension.entitlements;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.strangerseyes.app.share;
+				PRODUCT_NAME = ShareExtension;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		18BD12E4A9E186968DCDBFFB /* Build configuration list for PBXNativeTarget "ShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FCC8364722A5671E3888AD12 /* Debug */,
+				0CB909564BAF68903CB43080 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		1C1F7035F2DFDCB24D29F763 /* Build configuration list for PBXNativeTarget "StrangersEyes" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

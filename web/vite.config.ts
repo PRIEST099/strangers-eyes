@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { VitePWA } from 'vite-plugin-pwa';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { SHARE_TARGET } from './src/ui/shareTarget.ts';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 // Private photos live OUTSIDE the repo (CLAUDE.md). The dev server may read them only for unattended spikes.
@@ -26,6 +27,9 @@ function gitSha(): string {
  * or fetches (the licence notices About links to, the self-hosted wasm and models). Without this, once the worker
  * controls the page, About's licence links opened the app shell (T-092 review). scripts/check-dist.mjs asserts it.
  */
+/** D-190: scripts the generated service worker imports (web/public). check-dist asserts this is the whole list. */
+export const SW_IMPORT_SCRIPTS = ['share-target.js'] as const;
+
 export const NAVIGATE_FALLBACK_DENYLIST = [/^\/__\//, /\.md$/, /^\/vendor\//, /^\/models\//];
 
 /**
@@ -137,6 +141,11 @@ export default defineConfig(({ mode }) => {
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // D-190: "Share → Strangers' Eyes" from the gallery (installed PWA, Chromium). The POST is answered by the
+        // service worker (share-target.js below). An installed app can share before its worker is active (installed
+        // from a tab, never opened; the first precache still running): that POST reaches Hosting, whose firebase.json
+        // redirect (302, /share-target → /?shared=missing) brings it to the Import step's "didn't arrive" line.
+        share_target: SHARE_TARGET,
       },
       workbox: {
         // Setting globPatterns REPLACES the defaults: keep js/css/html. Do NOT add webmanifest (the plugin adds it).
@@ -148,9 +157,15 @@ export default defineConfig(({ mode }) => {
         cleanupOutdatedCaches: true,
         // With injectRegister:false the plugin does not set these for autoUpdate, so a new deploy would wait
         // until every tab closed and a first install would not control the open page (T-023 review build-config-1).
-        skipWaiting: true,
+        // D-190 review: no skipWaiting. The worker is registered for real now (main.tsx), and with skipWaiting an update
+        // would activate under an open page and delete the old hashed chunks it still lazy-loads (404 after a redeploy).
+        // The first install has no predecessor and activates at once; clientsClaim lets it control that first page.
+        skipWaiting: false,
         clientsClaim: true,
         runtimeCaching: [], // NEVER cache googleapis or AI responses
+        // D-190: the ONLY imported script (scripts/check-dist.mjs asserts it): answers the share sheet's POST
+        // /share-target navigation, keeps the photo in Cache Storage and redirects to the Import step.
+        importScripts: [...SW_IMPORT_SCRIPTS],
       },
     }),
   ],

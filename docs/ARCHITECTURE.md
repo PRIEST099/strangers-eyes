@@ -2862,6 +2862,9 @@ grep -rlF "VITE_APPCHECK_DEBUG_TOKEN" web/dist && echo "LEAK: env var name in bu
     "public": "web/dist",
     "predeploy": ["npm --prefix web run build"],
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "redirects": [
+      { "source": "/share-target", "destination": "/?shared=missing", "type": 302 }
+    ],
     "headers": [
       { "source": "/assets/**", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
       { "source": "/vendor/**", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
@@ -2869,6 +2872,7 @@ grep -rlF "VITE_APPCHECK_DEBUG_TOKEN" web/dist && echo "LEAK: env var name in bu
       { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
       { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
       { "source": "/registerSW.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "/share-target.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
       { "source": "/manifest.webmanifest", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
       { "source": "**", "headers": [
         { "key": "Permissions-Policy", "value": "geolocation=(self), camera=(), microphone=()" },
@@ -2881,6 +2885,7 @@ grep -rlF "VITE_APPCHECK_DEBUG_TOKEN" web/dist && echo "LEAK: env var name in bu
 }
 ```
 
+- D-190 review: `/share-target` is redirected (302) to `/?shared=missing` for a share-sheet POST that no service worker answered: installed but never opened, or the first precache still running. `main.tsx` turns that into `#/check?shared=missing`, which shows `copy.import.shareMissing` instead of a Hosting error page. When the worker is active it answers the POST first, so the redirect never runs. `share-target.js` is served `no-cache`, because the worker imports it and an update check must not get a stale copy (the registration also uses `updateViaCache: 'none'`). See API-NOTES §2.6 for the redirect syntax and U-64.
 - Each root-level file has its own `no-cache` entry; the `/@(…)` glob was avoided because it is unverified (U-20).
 - `/vendor/**` is `immutable`: its folder names carry the package versions (AD-24), so a version bump changes the URL. `/models/**` keeps Hosting's default 1 h cache, because the model file names are unversioned. The service-worker precache revision hashes handle updates.
 - **Do not send:**
@@ -2928,7 +2933,7 @@ export default defineConfig(({ mode }) => ({
       navigateFallbackDenylist: [/^\/__\//, /\.md$/, /^\/vendor\//, /^\/models\//], // Firebase reserved URLs + real files (About's licence notices
                                                                                // would open the app shell otherwise; check-dist asserts *.md and /__/, D-117)
       cleanupOutdatedCaches: true,
-      skipWaiting: true, clientsClaim: true,                                   // T-023 review: with injectRegister:false the plugin does not set these for autoUpdate
+      skipWaiting: false, clientsClaim: true,                                  // D-190 review: no skipWaiting (an update waits for every window to close, so an open page keeps its precached chunks)
       runtimeCaching: [],                                                      // NEVER cache googleapis / AI responses
     },
   })],
@@ -2937,6 +2942,7 @@ export default defineConfig(({ mode }) => ({
 
 - The precache is about 31 MB (measured: 16 entries, 30.8 MB) plus samples (target ≤ 3 MB).
 - Offline works only once the service worker controls the page (a second load, or `clients.claim` with autoUpdate). `offlineReady` fires once, and `useRegisterSW` shows `copy.cap.offlineReady`.
+- **Web Share Target (D-190).** The manifest has `share_target` (`ui/shareTarget.ts` `SHARE_TARGET`: POST multipart to `/share-target`, files field `photo`, the import's image types). `workbox.importScripts: ['share-target.js']` (web/public; the only imported script, asserted by `scripts/check-dist.mjs` with the manifest member) adds a `fetch` listener ahead of Workbox's that answers only a POST navigation to exactly `<origin>/share-target`: it stores the first image file (≤30 MB) in Cache Storage `se-share-v1` at `/shared-photo` with an `x-se-shared-at` header and no name, then 303-redirects to `/#/check?shared=1`. If the only image is over the cap, nothing is stored and the redirect goes to `shared=large` instead, which shows `copy.import.tooLarge`. `ImportDropzone` takes the photo (`takeSharedPhoto`: read, then delete the cache) and strips the flag from the hash. It then **shows** the photo with "Check this photo" (`data-action="use-shared"`): any site can POST a form to `/share-target`, so a shared photo is never imported without the user's click. That click starts the normal import. `main.tsx` deletes the share on any start that is not a share launch, whatever its age. A share launch keeps a fresh share for the Import step and drops it after 5 min plus 1 s if nobody took it (`dropStaleShared`). Never a `/__/` path; url/text fields are ignored. A POST that no worker answers reaches Hosting, whose redirect (§15.4) lands on the Import step's `copy.import.shareMissing`. Until D-190 nothing registered `sw.js` (injectRegister: false, no `useRegisterSW` call, despite the line above). `main.tsx` now registers it in PROD, **only from a standalone window** (`display-mode: standalone`, the installed PWA), with `updateViaCache: 'none'`. Once registered, the worker is per origin and also controls browser tabs of this origin on that device. Because there is no `skipWaiting`, an update activates only after every window has closed.
 - Warm the hosted site before filming.
 - The `PRIV` allowance exists only in DEV with `VITE_SPIKE=1`, for unattended spike and benchmark runs (§21).
 
@@ -3126,6 +3132,8 @@ ios/
 | `core/routing.ts` + `firebase/remoteConfig.ts` | `Firebase/RemoteConfigService.swift` | Same strict parse and the same hard floor written in Swift code, never read from data (§7, D-84/D-85). Parity-tested against `shared/testvectors/rc.json`: run every `routingPolicy` case except `notString` (an RC value is always a string on iOS) |
 | `firebase/atlas.ts` | none | Web only (AD-15) |
 | offline queue | none | iOS keeps the session in memory while in the foreground ("Send when online"). No persistent queue (SPEC §14.4) |
+| `ui/check/doubleCheck.ts` (D-189) | `Core/DoubleCheck.swift` + `AppModel.doubleCheckCoveredCopy` + `UI/FlowViews.swift` `DoubleCheckSection` | Same states and offer as the web (clear / near / linked / partial; hidden on the no-cloud card, in Judge Mode, after a decline this app session; reasons for no pins, offline, cap). Both attacks are plain `gate.cloud` S3 calls on the covered copy's exact bytes (consent = its sha256), each graded by `RefereeJob` + code bands. iOS counts the client daily cap (`DailyAttackCounter`, RC `daily_adversary_cap`, UserDefaults date + count) |
+| `ui/shareTarget.ts` + `public/share-target.js` (D-190) | `ShareExtension/ShareViewController.swift` + `Shared/SharedInbox.swift` + `AppModel.pickUpSharedImage` | "Check before posting" share extension (target `ShareExtension`, `dev.strangerseyes.app.share`, exactly 1 image, no Firebase, no network). Copies the file's own bytes to App Group `group.dev.strangerseyes.app` (`Inbox/pending-share.img`); the app takes it on becoming active (read, delete at once) and calls `importPhoto` (the picker's path). Entitlements in `ios/Entitlements/`; with no DEVELOPMENT_TEAM the group works in the Simulator only |
 
 ### 19.4 Key Swift shapes (sketch; compile-check when iOS work starts)
 

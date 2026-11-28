@@ -18,9 +18,15 @@ extension DevFlags {
 enum BenchRunner {
   private struct Item: Decodable { var id: String; var path: String; var home: Pin; var work: Pin }
 
+  /// A relative path (the real-iPhone run, D-194) is inside the app's own container: the harness copies the photos and
+  /// the manifest there with devicectl and uninstalls the app afterwards. An absolute path (the Simulator) is used as is.
+  static func resolved(_ path: String) -> String {
+    path.hasPrefix("/") ? path : (NSHomeDirectory() as NSString).appendingPathComponent(path)
+  }
+
   static func runIfRequested(_ model: AppModel) async {
     guard DevFlags.iosBench else { return }
-    guard let p = ProcessInfo.processInfo.environment["IOS_BENCH_MANIFEST"], let d = FileManager.default.contents(atPath: p),
+    guard let p = ProcessInfo.processInfo.environment["IOS_BENCH_MANIFEST"].map(resolved), let d = FileManager.default.contents(atPath: p),
           let items = try? JSONDecoder().decode([Item].self, from: d) else { emit(["error": "manifest unreadable"]); emitDone(); return }
     for it in items { emit(await runOne(model, it)) }
     model.benchVault = nil
@@ -36,7 +42,7 @@ enum BenchRunner {
       VaultItem(id: "bench-child", kind: "child_name", label: "Lucas"),
     ]
     model.ledger.clear()
-    guard let data = FileManager.default.contents(atPath: it.path) else { out["error"] = "photo unreadable"; return out }
+    guard let data = FileManager.default.contents(atPath: resolved(it.path)) else { out["error"] = "photo unreadable"; return out }
     let t0 = Date()
     await model.importPhoto(data)
     guard model.stage == .prescreened else { out["error"] = "import: \(stageName(model.stage))"; return out }

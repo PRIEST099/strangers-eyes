@@ -9,6 +9,10 @@
 //   node benchmark/spike/run-spike.mjs --mode live [--photos …] [--probe u12]
 //   D-177 text experiment: --set bench --textexp --photos 01,…,24 --models lite --primary lite
 //   Nov 28 covered copy, stage 2: --set bench --coverexp names|places --photos … --models lite --primary lite
+//   D-193 Nano as the attacker (no cloud call at all): SE_NANO=<dir holding OptGuideOnDeviceModel> … --mode live --set bench
+//     --coverexp places --nano-attacker [--coverdir places] --photos …   (--nano-stub: a fake LanguageModel, no SE_NANO, no model)
+//     Chrome gets scripts/measure-covered.mjs's Nano flags and SE_NANO symlinked into its fresh profile; every request to an
+//     AI host is counted over CDP and must be 0. Output: PRIV/raw/bench-nanoattacker-<dir>-<ts>.json (bands/statuses only).
 //   D-174 mask experiment: --set bench --fixexp --photos … --models lite --primary lite --fixruns 3
 //   Nov 27 light-blur arm (PROTOCOL.md): the same plus --lightblur (only a light blur on the same boxes)
 //   D-174 benchmark: --set bench --photos 01,…,40 --models lite --primary lite --runs 3 --fixruns 3 (PRIV/bench; always name the photos)
@@ -22,12 +26,15 @@
 // Safety (T-031 review): this runner only ever talks to the Chrome it spawned (port 0 + DevToolsActivePort); if a live
 // page navigates a second time it kills Chrome at once and keeps the partial; any exit kills Chrome.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const PRIV_RAW = '/Users/mac/StrangersEyes-private/raw';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+// D-193: the same Nano flags and AI hosts as scripts/measure-covered.mjs.
+const NANO_FLAGS = '--enable-features=OptimizationGuideOnDeviceModel:BypassPerfRequirement/true,PromptAPIForGeminiNano,PromptAPIForGeminiNanoMultimodalInput,AIPromptAPIMultimodalInput';
+const AI_HOST = /(^|\.)(firebasevertexai\.googleapis\.com|generativelanguage\.googleapis\.com|[a-z0-9-]*aiplatform\.googleapis\.com)$/;
 const SETS = { spike: ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'], bench: Array.from({ length: 40 }, (_, i) => String(i + 1).padStart(2, '0')) }; // D-174
 
 const { values: a } = parseArgs({
@@ -37,6 +44,7 @@ const { values: a } = parseArgs({
     port: { type: 'string', default: '5174' }, 'max-minutes': { type: 'string', default: '150' },
     thinking: { type: 'string' }, px: { type: 'string' }, runs: { type: 'string' }, retries: { type: 'string' },
     set: { type: 'string', default: 'spike' }, fixruns: { type: 'string' }, fixexp: { type: 'boolean', default: false }, lightblur: { type: 'boolean', default: false }, textexp: { type: 'boolean', default: false }, coverexp: { type: 'string' },
+    'nano-attacker': { type: 'boolean', default: false }, 'nano-stub': { type: 'boolean', default: false }, coverdir: { type: 'string' },
   },
 });
 const fail = (msg) => { console.error(`[runner] ${msg}`); process.exit(2); };
@@ -94,12 +102,25 @@ if (a.fixexp) q.set('fixexp', '1');
 if (a.lightblur) q.set('blurarm', 'light');
 if (a.coverexp !== undefined && (!['names', 'places'].includes(a.coverexp) || a.set !== 'bench' || a.textexp || a.fixexp || a.probe || (models && models.length > 1))) fail('--coverexp names|places needs --set bench, one model, no --textexp/--fixexp/--probe');
 if (a.coverexp) q.set('coverexp', a.coverexp); // Nov 28 covered-copy attack, stage 2 (PRIV/bench/coverexp)
+const nano = a['nano-attacker'];
+if (a['nano-stub'] && !nano) fail('--nano-stub needs --nano-attacker');
+if (nano && a.coverexp !== 'places') fail('--nano-attacker needs --set bench --coverexp places');
+// --mode schema runs only the schema probe (text-only cloud calls) and returns before any experiment branch: an
+// experiment flag with it would label a run that makes cloud calls as an experiment (e.g. "0 cloud calls" for Nano).
+if (mode === 'schema' && (a.coverexp !== undefined || nano || a['nano-stub'] || a.fixexp || a.textexp || a.lightblur || a.coverdir !== undefined)) fail('--mode schema takes no --coverexp/--coverdir/--nano-attacker/--nano-stub/--fixexp/--lightblur/--textexp (use --mode dry|live)');
+if (a.coverdir !== undefined && (!a.coverexp || !/^[A-Za-z0-9_-]{1,40}$/.test(a.coverdir))) fail('--coverdir needs --coverexp and is one plain folder name');
+const coverDir = a.coverdir ?? a.coverexp;
+const NANO_DIR = process.env.SE_NANO ?? '';
+if (nano && !a['nano-stub'] && (!NANO_DIR || !existsSync(join(NANO_DIR, 'OptGuideOnDeviceModel')))) fail('--nano-attacker needs SE_NANO=<dir holding OptGuideOnDeviceModel> (or --nano-stub)');
+if (nano) q.set('nanoattacker', '1');
+if (a['nano-stub']) q.set('nanostub', '1');
+if (a.coverdir !== undefined) q.set('coverdir', a.coverdir);
 if (a.textexp) q.set('textexp', '1'); // D-177 text experiment (PRIV/bench/textexp) // D-174 mask experiment: solid vs blur on the boxes in PRIV/<set>/fixsrc.json
 const url = `http://localhost:${port}/?${q}#/dev/adversary`;
 const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-const stem = `${PRIV_RAW}/${a.set === 'spike' ? 'spike' : a.set}${a.fixexp ? (a.lightblur ? '-maskexp-light' : '-maskexp') : a.textexp ? '-textexp' : a.coverexp ? `-coverexp-${a.coverexp}` : ''}-${ts}-${mode}${photos ? '-p' + (photos.length > 12 ? `${photos[0]}to${photos.at(-1)}` : photos.join('_')) : ''}`;
+const stem = nano ? `${PRIV_RAW}/bench-nanoattacker-${coverDir}-${ts}${a['nano-stub'] ? '-stub' : ''}${mode === 'dry' ? '-dry' : ''}` : `${PRIV_RAW}/${a.set === 'spike' ? 'spike' : a.set}${a.fixexp ? (a.lightblur ? '-maskexp-light' : '-maskexp') : a.textexp ? '-textexp' : a.coverexp ? `-coverexp-${a.coverexp}` : ''}-${ts}-${mode}${photos ? '-p' + (photos.length > 12 ? `${photos[0]}to${photos.at(-1)}` : photos.join('_')) : ''}`;
 if (existsSync(`${stem}.json`) || existsSync(`${stem}.partial.json`)) fail(`${stem}.* already exists`);
-const planned = a.coverexp ? (photos ?? ALL).length : a.textexp ? (photos ?? ALL).length * 4 : a.fixexp ? (photos ?? ALL).length * (a.lightblur ? 1 : 2) * (fixruns ?? 3) : (photos ?? ALL).length * (models ?? ['flash', 'hydrogen']).reduce((n, m) => n + (m === a.primary ? (runs ?? 3) : 1), 0) + (a.probe ? 1 : 0);
+const planned = nano ? 0 : a.coverexp ? (photos ?? ALL).length : a.textexp ? (photos ?? ALL).length * 4 : a.fixexp ? (photos ?? ALL).length * (a.lightblur ? 1 : 2) * (fixruns ?? 3) : (photos ?? ALL).length * (models ?? ['flash', 'hydrogen']).reduce((n, m) => n + (m === a.primary ? (runs ?? 3) : 1), 0) + (a.probe ? 1 : 0);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const head = await fetch(`http://localhost:${port}/`).catch(() => null);
@@ -108,8 +129,10 @@ if (!head?.ok) fail(`dev server not reachable on :${port} (start it with VITE_SP
 // ---------------------------------------------------------------- our own Chrome (never attach to another one)
 mkdirSync(PRIV_RAW, { recursive: true });
 const profile = join(PRIV_RAW, `.chrome-${ts}`); // inside PRIV: its HTTP cache may hold copies of the photos
+const useNano = nano && !a['nano-stub'];
+if (useNano) { mkdirSync(profile); symlinkSync(join(NANO_DIR, 'OptGuideOnDeviceModel'), join(profile, 'OptGuideOnDeviceModel')); } // as measure-covered.mjs
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--disk-cache-size=1',
-  '--no-first-run', '--no-default-browser-check', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
+  '--no-first-run', '--no-default-browser-check', '--disable-extensions', ...(useNano ? ['--mute-audio', NANO_FLAGS] : []), 'about:blank'], { stdio: 'ignore' });
 let chromeDead = false;
 chrome.on('exit', () => { chromeDead = true; });
 const killChrome = (sig = 'SIGTERM') => { if (!chromeDead) { try { chrome.kill(sig); } catch { /* gone */ } } };
@@ -132,6 +155,7 @@ let id = 0;
 const pending = new Map();
 const consoleErrors = [];
 let navigations = 0;
+const aiRequests = []; // D-193: every request to an AI host (method + host only); the Nano attacker needs 0
 let aborted = null;
 let fatal = null;
 ws.addEventListener('message', (ev) => {
@@ -140,6 +164,10 @@ ws.addEventListener('message', (ev) => {
   if (m.method === 'Runtime.exceptionThrown') consoleErrors.push('EXC ' + (m.params.exceptionDetails?.exception?.description ?? m.params.exceptionDetails?.text ?? '').slice(0, 300));
   if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') consoleErrors.push('ERR ' + m.params.args.map((x) => x.value ?? x.description).join(' ').slice(0, 300));
   if (m.method === 'Inspector.targetCrashed') fatal = 'renderer crashed';
+  if (m.method === 'Network.requestWillBeSent') {
+    let u; try { u = new URL(m.params.request.url); } catch { u = null; }
+    if (u && AI_HOST.test(u.hostname)) aiRequests.push({ method: m.params.request.method, host: u.host });
+  }
   if (m.method === 'Page.frameNavigated' && !m.params.frame.parentId && m.params.frame.url.startsWith(`http://localhost:${port}/`)) {
     navigations++;
     if (mode !== 'dry' && navigations > 1 && !aborted) {
@@ -169,10 +197,12 @@ try {
   await send('Runtime.enable');
   await send('Page.enable');
   await send('Inspector.enable').catch(() => {});
+  await send('Network.enable'); // counts AI-host requests (D-193; every mode)
   console.log(`[runner] ${mode}: primary ${a.primary}; photos ${(photos ?? ALL).join(',')} × models ${(models ?? ['flash', 'hydrogen']).join(',')}${a.probe ? ' + probe ' + a.probe : ''}`);
   if (mode === 'schema') console.log('[runner] SCHEMA probe: text-only calls, at most 3 per model, no image');
   if (a.thinking || px !== undefined || runs !== undefined || retries !== undefined) console.log(`[runner] knobs: thinking=${a.thinking ?? 'default'} px=${px ?? 'default'} runs=${runs ?? 'default'} retries=${retries ?? 'default'}`);
-  if (mode === 'live') console.log(`[runner] LIVE: about ${planned} cloud calls planned, plus G1b reruns (≤ 1 per located photo) and at most ${retries ?? 1} resend per call on 429/5xx/network`);
+  if (nano) console.log(`[runner] NANO ATTACKER${a['nano-stub'] ? ' (STUB, no model)' : ''}: coverexp/${coverDir}, ${(photos ?? ALL).length} on-device calls at most, 0 cloud calls`);
+  else if (mode === 'live') console.log(`[runner] LIVE: about ${planned} cloud calls planned, plus G1b reruns (≤ 1 per located photo) and at most ${retries ?? 1} resend per call on 429/5xx/network`);
   const nav = await send('Page.navigate', { url });
   if (nav.result?.errorText) throw new Error(`navigate failed: ${nav.result.errorText}`);
 
@@ -184,7 +214,8 @@ try {
     if (aborted || fatal) break;
     const s = await evalJson(`globalThis.__advSpike ? { state: __advSpike.state, log: __advSpike.log.slice(${shown}),
       progress: __advSpike.result ? [__advSpike.result.photos.length, __advSpike.result.callsSent,
-        __advSpike.result.photos.reduce((n, p) => n + p.runs.length, 0), __advSpike.result.probes.length].join('/') : '' } : null`);
+        __advSpike.result.photos.reduce((n, p) => n + p.runs.length, 0), __advSpike.result.probes.length,
+        __advSpike.result.nanoAttacker?.records.length ?? 0].join('/') : '' } : null`);
     if (!s) continue;
     for (const line of s.log) console.log(line);
     shown += s.log.length;
@@ -210,13 +241,22 @@ if (aborted || fatal) {
   console.error(`[runner] state=${state}`);
   code = 1;
 }
+if (nano && aiRequests.length) {
+  console.error(`[runner] FAIL: ${aiRequests.length} request(s) to an AI host in Nano-attacker mode (must be 0)`);
+  code = 1;
+}
 if (final?.result) {
-  writeFileSync(`${stem}.json`, JSON.stringify({ ...final.result, runnerState: state, pageError: final.error ?? null, log: final.log, consoleErrors: consoleErrors.slice(0, 50) }, null, 1), { flag: 'wx' });
+  writeFileSync(`${stem}.json`, JSON.stringify({ ...final.result, runnerState: state, aiHostRequests: aiRequests.length, pageError: final.error ?? null, log: final.log, consoleErrors: consoleErrors.slice(0, 50) }, null, 1), { flag: 'wx' });
   console.log(`[runner] raw → ${stem}.json`);
   rmSync(`${stem}.partial.json`, { force: true });
 }
 if (final?.contactSent) { writeFileSync(`${stem}-sent.jpg`, Buffer.from(final.contactSent, 'base64'), { flag: 'wx' }); console.log(`[runner] contact sheet (sent) → ${stem}-sent.jpg`); }
 if (final?.contactFix) { writeFileSync(`${stem}-fix.jpg`, Buffer.from(final.contactFix, 'base64'), { flag: 'wx' }); console.log(`[runner] contact sheet (fixed) → ${stem}-fix.jpg`); }
+const na = final?.result?.nanoAttacker;
+if (nano && na) {
+  const s = na.summary ?? {};
+  console.log(`[runner] nano attacker ${coverDir}${na.stub ? ' (STUB)' : ''}: availability ${na.availabilityAfterWait}; ${s.copies ?? 0} copies (${s.skipped ?? 0} skipped): ${Object.entries(s.statuses ?? {}).map(([k, v]) => `${k} ${v}`).join(', ')}; bands ${JSON.stringify(s.bands ?? {})}; AI-host requests ${aiRequests.length}; tripwire ${na.tripwireTrip ?? 'none'}`);
+}
 if (final?.error) console.error(`[runner] page error: ${String(final.error).split('\n')[0]}`);
 if (consoleErrors.length) console.log(`[runner] ${consoleErrors.length} console errors (first: ${consoleErrors[0].slice(0, 160)})`);
 try { ws.close(); } catch { /* ignore */ }

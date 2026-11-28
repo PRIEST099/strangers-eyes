@@ -42,3 +42,6 @@ video/out/
 video/public/audio/
 video/public/clips/
 video/public/img/
+
+# Device builds (Nov 28 real-iPhone test)
+ios/build-device/

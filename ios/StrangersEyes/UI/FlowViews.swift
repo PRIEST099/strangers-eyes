@@ -175,8 +175,17 @@ struct FixCard: View {
       // Nothing to mask and no crop: no "expected after fix" and no re-attack of the identical photo (Nov 27 live run).
       if !fix.masks.isEmpty || fix.cropSide != "none" {
         Text(Strings.t("ui.fix.expected", ["level": fix.expectedResidual])).font(.caption)
-        Button(Strings.t("copy.fix.reattack")) { Task { await model.applyFixAndPrepareReattack() } }
-          .buttonStyle(.borderedProminent).accessibilityIdentifier("reattackButton")
+        if model.declinedThisPhoto {
+          // Invariant 7: a decline or safety block on this photo (its double-check included) ends the cloud checks.
+          Text(Strings.t("ui.fix.declined")).font(.callout).accessibilityIdentifier("reattackDeclined")
+        } else {
+          Button(Strings.t("copy.fix.reattack")) { Task { await model.applyFixAndPrepareReattack() } }
+            .buttonStyle(.borderedProminent).accessibilityIdentifier("reattackButton")
+            .disabled(model.dailyCapReached)
+          if model.dailyCapReached {
+            Text(Strings.t("copy.err.dailyCap", ["cap": String(DailyAttackCounter.cap)])).font(.caption).foregroundStyle(.secondary)
+          }
+        }
       }
     }
     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
@@ -218,6 +227,7 @@ struct CoveredCopyCard: View {
             Label(Strings.t("ui.export.share"), systemImage: "square.and.arrow.up")
           }
           .buttonStyle(.borderedProminent).accessibilityIdentifier("shareCopy")
+          DoubleCheckSection(noCloud: noCloud)
         } else {
           Text(Strings.t("ui.export.failed")).foregroundStyle(.red)
           Button(Strings.t("ui.prescreen.retry")) { Task { await model.makeCoveredCopy() } }
@@ -236,6 +246,52 @@ struct CoveredCopyCard: View {
 
   /// Within 5 km of one of the user's pins (code bands, never the model).
   static func near(_ v: Verdict) -> Bool { v.pinBands.contains { ["street", "neighbourhood", "district"].contains($0.band) } }
+}
+
+/// D-189: "Double-check this exact copy" under the covered copy. The button is the user's consent to the exact JPEG
+/// shown above it; the model sends it to the attacker twice through the Egress Gate (each call in the Router HUD) and
+/// grades each answer on this device. Only band words to the user's own pin and the attacker's confidence are shown,
+/// never the attacker's guessed place. Sharing stays available whatever the result.
+struct DoubleCheckSection: View {
+  @Environment(AppModel.self) private var model
+  var noCloud: Bool
+  var body: some View {
+    let offer = model.doubleCheckOffer(noCloud: noCloud)
+    if offer != .hidden || model.doubleCheck != .idle {
+      VStack(alignment: .leading, spacing: 6) {
+        Text(Strings.t("ui.export.double.title")).font(.subheadline.bold())
+        switch model.doubleCheck {
+        case .idle:
+          Text(Strings.t("ui.export.double.body")).font(.caption)
+          if model.usingFake { Text(Strings.t("ui.ios.fakeBanner")).font(.caption.bold()).foregroundStyle(.purple) }
+          switch offer {
+          case .offer:
+            Button(Strings.t("ui.export.double.send")) { Task { await model.doubleCheckCoveredCopy(noCloud: noCloud) } }
+              .buttonStyle(.bordered).accessibilityIdentifier("doubleCheck")
+          case let .blocked(id, params):
+            Text(Strings.t(id, params)).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("doubleCheckBlocked")
+          case .hidden:
+            EmptyView()
+          }
+        case let .running(n):
+          HStack { ProgressView(); Text(Strings.t("ui.export.double.running", ["n": String(n)])).font(.caption) }
+        case let .done(outcome):
+          let lines = DoubleCheck.lines(outcome, pin: model.pinDisplay, kind: model.kindPhrase)
+          ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
+            Text(Strings.t(l.id, l.params)).font(i == 0 ? .callout.weight(.semibold) : .caption)
+              .foregroundStyle(i == 0 ? color(outcome) : .secondary)
+          }
+          .accessibilityIdentifier("doubleCheckResult")
+        }
+      }
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("doubleCheckSection")
+    }
+  }
+
+  private func color(_ o: DoubleCheck.Outcome) -> Color {
+    switch o { case .clear: .green; case .near, .linked: .orange; case .partial: .primary }
+  }
 }
 
 /// The covered JPEG for ShareLink (Save Image, Messages, …), named strangers-eyes-<6 chars>.jpg.

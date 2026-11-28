@@ -75,6 +75,35 @@ The two apps redact differently: iOS uses Apple's Vision framework, the web uses
 
 Raw logs: private (`raw/iosparity-2026-11-28T09-15-18.json`, `raw/iosparity-2026-11-28T09-25-16.json`).
 
+## On a real iPhone 11 (Nov 28, D-194)
+
+**Written into the private protocol before any device build or run.** The owner's own iPhone 11, iOS 27.2.1, connected by cable with Developer Mode on. The app was signed with a free personal team and used App Check's debug provider (disclosed). The share extension's App Group needs a paid team, so the phone build leaves that entitlement out; the extension isn't part of this test. Everything else matched the Simulator runs: the same 8 photos, the same made-up vault and the same flow, one run, each photo once. The photos and the made-up pins were copied into the app's own storage on the phone and removed by uninstalling the app afterwards.
+
+**Apple's on-device model isn't available on an iPhone 11** (it needs an iPhone 15 Pro or newer). So this run also tests the fail-closed rule on real hardware: every private step has to run as plain rules on the phone, never in the cloud.
+
+| | iPhone 11 (1 run) |
+|---|---|
+| Photos completed | 8 of 8 |
+| Live Gemini calls / answered / refused / timed out | 14 / 14 / 0 / 0 |
+| Private steps (pre-screen, guess check) and where they ran | 22 of 22 on the phone, as rules (RULES-ONLY); 0 in the cloud |
+| First attack within 5 km of Home | 6 of 8 |
+| ...a fix offered (something to cover) | 5 of 6 |
+| ...moved outside 5 km by the one fix round | **4 of 5** (the fifth went from within 1 km to within 5 km: "Risk reduced", not out) |
+| Attack latency (cloud) | 4.8–11.2 s |
+| Whole run | about 2 minutes |
+
+- **Agreement:** on "first attack within 5 km of Home", the iPhone agrees with the iOS Simulator majority (three runs) on 6 of 8 photos, and with the web majority on 7 of 8.
+- **Fail-closed holds on a real phone.** With no on-device model, the private steps ran as rules on the phone. The only calls that left the device were the 14 attacks on redacted copies.
+- **Getting there took two false starts,** both reported in the protocol and neither a measured run: 0 photos ran and 0 calls were made.
+  - iOS refused to launch the app after its developer trust was removed.
+  - The cable connection dropped while the files were being copied.
+- **What it doesn't show:**
+  - Apple's on-device model on a real phone (an iPhone 11 can't run it).
+  - More than one run.
+  - A build anyone else can install: it was signed for this phone only, with no TestFlight.
+
+Raw log: private (`raw/iosparity-device-2026-11-28T20-42-02.json`: bands, levels, routes and latencies only).
+
 ## What this does and doesn't show
 
 It shows the iOS app doing the whole hybrid loop for real, with the same split as the web:
@@ -84,6 +113,6 @@ It shows the iOS app doing the whole hybrid loop for real, with the same split a
 
 landing where the web lands on 5 of 8 photos over three runs each.
 
-It is three complete runs per photo, in the Simulator on a Mac, not on a physical iPhone. It uses 8 public-place photos chosen because the benchmark had placed them, so it is not a random sample. The attacker varies between runs on both platforms, so one iOS run can't separate a platform difference from run-to-run variation.
+It is three complete runs per photo in the Simulator, plus one run on a real iPhone 11, which has no on-device model, so its private steps ran as rules. It uses 8 public-place photos chosen because the benchmark had placed them, so it is not a random sample. The attacker varies between runs on both platforms, so one iOS run can't separate a platform difference from run-to-run variation.
 
 Raw log: private (`raw/iosparity-2026-11-27T19-43-06.json`: bands, levels, routes and latencies only).

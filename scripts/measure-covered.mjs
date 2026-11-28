@@ -9,13 +9,22 @@
 //   --arm places: the 8 fix-loop photos with the fix-loop vault rule; the app's normal flow (live attack, its own fix loop
 //                 up to 3 rounds, as scripts/measure-fix-loop.mjs) and the covered copy from the final screen.
 //
-//   SE_NANO=<dir holding an OptGuideOnDeviceModel folder> node scripts/measure-covered.mjs --arm names|places [--photos …] [--dry]
+//   SE_NANO=<dir holding an OptGuideOnDeviceModel folder> node scripts/measure-covered.mjs --arm names|places [--heldout] [--coverdir <name>] [--photos …] [--dry] [--no-double]
+//   --coverdir: write the copies to PRIV/bench/coverexp/<name>/ instead of coverexp/<arm>/ (stage 2: run-spike --coverdir <name>).
+//   A run refuses to start when the target folder already holds a copy for any photo it would run: a copy left by an
+//   earlier run (e.g. after a timeout this run produced none) would otherwise be attacked in stage 2 as if it were this
+//   run's. Move the old folder first (e.g. coverexp/places-run1) or use --coverdir. Each saved copy's SHA-256 is recorded
+//   (out.covered.sha256) so stage 2's per-copy sha256 can be cross-checked against stage 1.
+//   --no-double: places arm, skip the app's "Double-check this exact copy" (D-189) after the covered copy is saved. By
+//                default, when the card offers it, the harness clicks it (two live attacks on the saved bytes) and
+//                records the state it reaches (clear | near | linked | partial) in out.covered.double.
 //
 // Adapted from scripts/measure-fix-loop.mjs (same Chrome launch, CDP driving, vault set-up and fix loop). Privacy rules:
 // pins are computed from PRIV truth.csv in memory only and never printed or written; UI text is stored with every 3+-
 // decimal number removed; the covered copies stay in PRIV. No rerun, no retry after a timeout or error, never a
 // re-attack after a decline or block (invariant 7; the app also refuses).
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,17 +47,42 @@ const MAX_FIX_ROUNDS = 3; // the app's own cap (RC maxFixRounds, default 3); thi
 const ARM = (() => { const i = process.argv.indexOf('--arm'); return i > 0 ? process.argv[i + 1] : ''; })();
 if (ARM !== 'names' && ARM !== 'places') { console.error('--arm names|places'); process.exit(1); }
 const TEXTEXP = JSON.parse(readFileSync(join(PRIV, 'bench', 'textexp', 'textexp.json'), 'utf8'));
+// --heldout (places arm, D-192): the 40 benchmark photos frozen by SHA-256 in PRIV bench/frozen-list-2026-11-28.txt
+// (pre-registered); every file is re-hashed against that list before any run and the run stops on a mismatch.
+const HELDOUT = process.argv.includes('--heldout');
+const FROZEN = (() => {
+  if (!HELDOUT) return null;
+  if (ARM !== 'places') { console.error('--heldout needs --arm places'); process.exit(1); }
+  const rows = readFileSync(join(PRIV, 'bench', 'frozen-list-2026-11-28.txt'), 'utf8').trim().split('\n').map((l) => l.trim().split(/\s+/));
+  for (const [id, sha16] of rows) {
+    const got = createHash('sha256').update(readFileSync(join(PRIV, 'bench', `${id}.jpg`))).digest('hex').slice(0, 16);
+    if (got !== sha16) { console.error(`frozen list mismatch for ${id}`); process.exit(1); }
+  }
+  return rows.map(([id]) => id);
+})();
 const PROTOCOL_PHOTOS = ARM === 'names'
   ? TEXTEXP.map((t) => t.id).filter((id) => id !== 'tx-11')
-  : ['bench-02', 'bench-07', 'bench-10', 'bench-21', 'bench-31', 'bench-32', 'bench-33', 'bench-40'];
+  : FROZEN ?? ['bench-02', 'bench-07', 'bench-10', 'bench-21', 'bench-31', 'bench-32', 'bench-33', 'bench-40'];
 const argPhotos = (() => { const i = process.argv.indexOf('--photos'); return i > 0 ? process.argv[i + 1].split(',') : null; })();
 const PHOTOS = argPhotos ?? PROTOCOL_PHOTOS;
-const COVER_DIR = join(PRIV, 'bench', 'coverexp', ARM);
+const COVER_NAME = (() => { const i = process.argv.indexOf('--coverdir'); return i > 0 ? process.argv[i + 1] ?? '' : ARM; })();
+if (!/^[A-Za-z0-9_-]{1,40}$/.test(COVER_NAME)) { console.error('--coverdir is one plain folder name'); process.exit(1); }
+const COVER_DIR = join(PRIV, 'bench', 'coverexp', COVER_NAME);
 /** --dry: stop at the first consent sheet, before Send (no AI request at all): checks the driving. */
 const DRY = process.argv.includes('--dry');
 /** --selftest-cards: read every card of the DEV verdict gallery (#/dev/verdicts) with readCard, no Check flow, no AI. */
 const SELFTEST = process.argv.includes('--selftest-cards');
+/** --no-double: never click the covered copy's "Double-check this exact copy" (D-189). */
+const NO_DOUBLE = process.argv.includes('--no-double');
 if (PHOTOS.some((p) => !PROTOCOL_PHOTOS.includes(p))) { console.error('--photos takes ids from the protocol list'); process.exit(1); }
+// Never mix runs: a copy already in the target folder for a photo this run covers is refused before anything starts.
+if (!DRY && !SELFTEST) {
+  const left = PHOTOS.filter((id) => existsSync(join(COVER_DIR, `${id}.jpg`)));
+  if (left.length) {
+    console.error(`coverexp/${COVER_NAME} already holds copies from another run for ${left.length} photo(s) (${left.slice(0, 5).join(', ')}${left.length > 5 ? ', …' : ''}). Move that folder (e.g. to coverexp/${COVER_NAME}-runN) or pass --coverdir <new name>.`);
+    process.exit(1);
+  }
+}
 if (!NANO || !existsSync(join(NANO, 'OptGuideOnDeviceModel'))) { console.error('SE_NANO must name a folder holding OptGuideOnDeviceModel'); process.exit(1); }
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(ORIGIN)) { console.error('SE_ORIGIN must be a local DEV server'); process.exit(1); }
 
@@ -256,8 +290,27 @@ async function runPhoto(photoId) {
       const bytes = Buffer.from(info.b64, 'base64');
       mkdirSync(COVER_DIR, { recursive: true });
       writeFileSync(join(COVER_DIR, `${photoId}.jpg`), bytes);
-      out.covered = { ok: true, where, bytes: bytes.length, meta: scrubNumbers(info.meta.replace(/strangers-eyes-\w+\.jpg/, '<file>')), check: info.check, autoMasked: info.auto, stillNearCaution: info.near };
+      out.covered = { ok: true, where, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), dir: COVER_NAME, meta: scrubNumbers(info.meta.replace(/strangers-eyes-\w+\.jpg/, '<file>')), check: info.check, autoMasked: info.auto, stillNearCaution: info.near };
       log(`${photoId}: covered copy saved (${out.covered.meta}; auto-masked ${info.auto}; ${info.check})`);
+      // D-189: the app's own double-check of the exact saved bytes (two live attacks through the gate), when offered.
+      // Its own try: a timeout here never overwrites the saved-copy record above.
+      if (where === 'final' && !DRY && !NO_DOUBLE) {
+        const dblText = async () => scrubNumbers((await evaluate(`((document.querySelector('[data-testid=export-card] [data-testid=export-double]') || {}).innerText || '').replace(/\\s+/g, ' ').trim()`)) ?? '');
+        try {
+          if (await evaluate(enabled('[data-testid=export-card] [data-action=export-double]'))) {
+            mark('export-double');
+            await click('[data-testid=export-card] [data-action=export-double]');
+            const done = `(() => { const e = document.querySelector('[data-testid=export-card] [data-testid=export-double]'); const s = e && e.getAttribute('data-state'); return s === 'clear' || s === 'near' || s === 'linked' || s === 'partial' ? s : null; })()`;
+            const state = await waitFor('the double-check', done, 240000);
+            out.covered.double = { state, text: await dblText() };
+          } else {
+            out.covered.double = { state: 'not offered', text: await dblText() }; // hidden (declined) or a reason (cap, offline)
+          }
+        } catch (e) {
+          out.covered.double = { state: 'harness error', text: scrubNumbers(String(e.message).slice(0, 200)) };
+        }
+        log(`${photoId}: double-check ${out.covered.double.state} (${out.covered.double.text.slice(0, 160)})`);
+      }
     };
 
     // 18+ acknowledgement, Technical details on (display only: payload classes in the HUD).

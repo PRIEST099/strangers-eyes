@@ -8,6 +8,9 @@
 // deleted when the run ends. The app prints bands, levels and routes only.
 //
 //   node scripts/measure-ios-parity.mjs [--dry]     (--dry: -fakeAdversary, no cloud call, not a measurement)
+//   node scripts/measure-ios-parity.mjs --device <udid> [--dry]   (D-194: the owner's real iPhone over devicectl; build
+//     into ios/build-device with the personal team first. Photos + manifest are copied into the app's own container
+//     and removed by uninstalling the app when the run ends.)
 //
 // Needs: the DEBUG app built into ios/build (RUNBOOK §2.8) and, for a live run, the git-ignored ios/.appcheck-debug-token
 // (registered in the console, U-25). Never run while Chrome runs Gemini Nano (8 GB RAM, CLAUDE.md invariant 11).
@@ -20,9 +23,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PRIV = '/Users/mac/StrangersEyes-private';
-const UDID = process.env.SE_UDID ?? 'E950C8A0-185D-40BF-8A62-C113655C0557';
+const DEVICE = (() => { const i = process.argv.indexOf('--device'); return i > 0 ? process.argv[i + 1] : null; })();
+const UDID = DEVICE ?? process.env.SE_UDID ?? 'E950C8A0-185D-40BF-8A62-C113655C0557';
 const BUNDLE = 'dev.strangerseyes.app';
-const APP = join(ROOT, 'ios/build/Build/Products/Debug-iphonesimulator/StrangersEyes.app');
+const APP = DEVICE ? join(ROOT, 'ios/build-device/Build/Products/Debug-iphoneos/StrangersEyes.app') : join(ROOT, 'ios/build/Build/Products/Debug-iphonesimulator/StrangersEyes.app');
+const DEV_DIR = 'tmp/sebench'; // inside the app container on the device
 const TOKEN_FILE = join(ROOT, 'ios/.appcheck-debug-token');
 const PHOTOS = ['bench-02', 'bench-07', 'bench-10', 'bench-21', 'bench-31', 'bench-32', 'bench-33', 'bench-40'];
 const HOME_DLAT = 0.0072; // ~0.80 km, as in measure-fix-loop.mjs
@@ -52,25 +57,55 @@ const manifest = join(tmp, 'manifest.json');
 // The manifest holds near-true pins: remove it however the script ends (exit, crash, Ctrl-C).
 const cleanup = () => { try { rmSync(tmp, { recursive: true, force: true }); } catch { /* gone */ } };
 process.on('exit', cleanup);
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { cleanup(); spawnSync('xcrun', ['simctl', 'terminate', UDID, BUNDLE], { stdio: 'ignore' }); process.exit(130); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { cleanup(); if (DEVICE) spawnSync('xcrun', ['devicectl', 'device', 'uninstall', 'app', '--device', UDID, BUNDLE], { stdio: 'ignore' }); else spawnSync('xcrun', ['simctl', 'terminate', UDID, BUNDLE], { stdio: 'ignore' }); process.exit(130); });
 const results = [];
 const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-const out = join(PRIV, 'raw', `iosparity-${ts}${DRY ? '-dry' : ''}.json`);
+const out = join(PRIV, 'raw', `iosparity-${DEVICE ? 'device-' : ''}${ts}${DRY ? '-dry' : ''}.json`);
+const dctl = (args, opts = {}) => spawnSync('xcrun', ['devicectl', ...args], { encoding: 'utf8', ...opts });
+const uninstall = () => { if (DEVICE) dctl(['device', 'uninstall', 'app', '--device', UDID, BUNDLE], { stdio: 'ignore' }); };
+const copied = []; let launched = false;
+// A setup failure before launch keeps the app (iOS drops the developer trust when the team's last app is removed) but
+// blanks every copied file, so no pin is left on the phone.
+const blankCopies = () => {
+  const empty = join(tmp, 'empty'); writeFileSync(empty, '[]');
+  for (const f of copied) dctl(['device', 'copy', 'to', '--device', UDID, '--source', empty, '--destination', `${DEV_DIR}/${f}`, '--domain-type', 'appDataContainer', '--domain-identifier', BUNDLE], { stdio: 'ignore' });
+};
 try {
   writeFileSync(manifest, JSON.stringify(PHOTOS.map((id) => {
     const t = truthFor(id);
     return {
-      id, path: join(PRIV, 'bench', `${id}.jpg`),
+      id, path: DEVICE ? `${DEV_DIR}/${id}.jpg` : join(PRIV, 'bench', `${id}.jpg`),
       home: { lat: t.lat + HOME_DLAT, lng: t.lng },
       work: { lat: t.lat, lng: t.lng - WORK_KM / (111.32 * Math.cos((t.lat * Math.PI) / 180)) },
     };
   })));
-  spawnSync('xcrun', ['simctl', 'boot', UDID], { stdio: 'ignore' });
-  spawnSync('xcrun', ['simctl', 'bootstatus', UDID, '-b'], { stdio: 'ignore' });
-  if (spawnSync('xcrun', ['simctl', 'install', UDID, APP], { stdio: 'inherit' }).status !== 0) throw new Error('install failed');
-  const env = { ...process.env, SIMCTL_CHILD_IOS_BENCH_MANIFEST: manifest };
-  if (token) env.SIMCTL_CHILD_AppCheckDebugToken = token;
-  const args = ['simctl', 'launch', '--console-pty', '--terminate-running-process', UDID, BUNDLE, '-iosBench', '-acceptWelcome'];
+  let env; let args; launched = false;
+  if (DEVICE) {
+    const inst = dctl(['device', 'install', 'app', '--device', UDID, APP]);
+    if (inst.status !== 0) throw new Error(`device install failed: ${(inst.stderr || inst.stdout).slice(-400)}`);
+    for (const f of ['manifest.json', ...PHOTOS.map((id) => `${id}.jpg`)]) {
+      const src = f === 'manifest.json' ? manifest : join(PRIV, 'bench', f);
+      let cp;
+      for (let attempt = 1; attempt <= 4; attempt++) { // setup only (no AI call): a dropped device tunnel is retried
+        cp = dctl(['device', 'copy', 'to', '--device', UDID, '--source', src, '--destination', `${DEV_DIR}/${f}`, '--domain-type', 'appDataContainer', '--domain-identifier', BUNDLE]);
+        if (cp.status === 0) break;
+        spawnSync('sleep', ['3']);
+      }
+      if (cp.status !== 0) throw new Error(`copy of ${f} failed: ${(cp.stderr || cp.stdout).slice(-300)}`);
+      copied.push(f);
+    }
+    env = { ...process.env, DEVICECTL_CHILD_IOS_BENCH_MANIFEST: `${DEV_DIR}/manifest.json` };
+    if (token) env.DEVICECTL_CHILD_AppCheckDebugToken = token;
+    launched = true;
+    args = ['devicectl', 'device', 'process', 'launch', '--device', UDID, '--console', '--terminate-existing', BUNDLE, '--', '-iosBench', '-acceptWelcome'];
+  } else {
+    spawnSync('xcrun', ['simctl', 'boot', UDID], { stdio: 'ignore' });
+    spawnSync('xcrun', ['simctl', 'bootstatus', UDID, '-b'], { stdio: 'ignore' });
+    if (spawnSync('xcrun', ['simctl', 'install', UDID, APP], { stdio: 'inherit' }).status !== 0) throw new Error('install failed');
+    env = { ...process.env, SIMCTL_CHILD_IOS_BENCH_MANIFEST: manifest };
+    if (token) env.SIMCTL_CHILD_AppCheckDebugToken = token;
+    args = ['simctl', 'launch', '--console-pty', '--terminate-running-process', UDID, BUNDLE, '-iosBench', '-acceptWelcome'];
+  }
   if (DRY) args.push('-fakeAdversary');
   log(`launching ${DRY ? '(dry: fake attacker, no cloud call)' : '(live)'}; ${PHOTOS.length} photos, each once`);
   await new Promise((resolve, reject) => {
@@ -86,17 +121,20 @@ try {
         if (!line.startsWith('IOSBENCH ')) continue;
         const r = JSON.parse(line.slice(9));
         results.push(r);
-        writeFileSync(out, JSON.stringify({ protocol: 'iOS parity on the fix-loop photos (PROTOCOL.md, 2026-11-27)', dry: DRY, results }, null, 1) + '\n');
+        writeFileSync(out, JSON.stringify({ protocol: DEVICE ? 'iOS on a real iPhone (PROTOCOL.md, 2026-11-28)' : 'iOS parity on the fix-loop photos (PROTOCOL.md, 2026-11-27)', device: DEVICE ? 'iPhone12,1' : null, dry: DRY, results }, null, 1) + '\n');
         const f = r.first ?? {}; const s = r.second ?? {};
         log(`${r.id}: ${r.error ? `ERROR ${r.error}` : `pre ${r.prescreen?.route} · attack ${r.attack?.route} ${r.attack?.ms} ms · ${f.refused ? 'REFUSED' : `${f.level} Home ${f.homeBand} (shown ${f.homeLineShown}) · referee ${f.referee?.route}`} · fix ${r.fixOffered ? `${r.fix?.masks} masks, crop ${r.fix?.cropSide}` : 'none'}${r.second ? ` → ${s.refused ? 'REFUSED' : `${s.level} Home ${s.homeBand} · ${r.headline}`}` : ''}`}`);
       }
     });
-    p.on('exit', () => { clearTimeout(timer); resolve(); });
+    let errTail = '';
+    p.stderr.on('data', (c) => { errTail = (errTail + c.toString()).slice(-1500); });
+    p.on('exit', (code) => { clearTimeout(timer); if (!results.length) console.log(`launch ended with no results (exit ${code}): ${errTail.replace(/\s+/g, ' ').slice(-600)}`); resolve(); });
     p.on('error', reject);
   });
 } finally {
+  if (DEVICE) { if (launched) uninstall(); else blankCopies(); } // a launched run removes the container with the app
+  else spawnSync('xcrun', ['simctl', 'terminate', UDID, BUNDLE], { stdio: 'ignore' });
   rmSync(tmp, { recursive: true, force: true });
-  spawnSync('xcrun', ['simctl', 'terminate', UDID, BUNDLE], { stdio: 'ignore' });
 }
 const within5 = (b) => ['street', 'neighbourhood', 'district'].includes(b);
 const ok = results.filter((r) => !r.error);

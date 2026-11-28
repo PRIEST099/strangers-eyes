@@ -111,9 +111,37 @@ struct FirebaseCloudTransport: CloudTransport {
       modelName: modelName,
       generationConfig: GenerationConfig(maxOutputTokens: 8192, responseMIMEType: "application/json", responseSchema: SchemaFromJSON.advB()),
       systemInstruction: ModelContent(role: "system", parts: system))
-    let resp = try await model.generateContent(user, InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
-    let declined = resp.candidates.first?.finishReason == .safety || resp.candidates.first?.finishReason == .prohibitedContent
-    return CloudReply(text: resp.text, declined: declined, engine: engine)
+    do {
+      let resp = try await model.generateContent(user, InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
+      let declined = Self.isDecline(promptBlocked: false, finishReason: resp.candidates.first?.finishReason?.rawValue)
+      return CloudReply(text: declined ? nil : resp.text, declined: declined, engine: engine)
+    } catch where Self.isDecline(error) {
+      // A blocked prompt or a safety/policy stop is the model's answer, not a failure: the caller shows "on-device
+      // findings only" and sends nothing more for this photo or double-check (invariant 7). Never retried or rephrased.
+      return CloudReply(text: nil, declined: true, engine: engine)
+    }
+  }
+
+  /// firebase-ios-sdk 12.19.3 `GenerativeModel.generateContent` THROWS instead of returning a response when
+  /// `promptFeedback.blockReason` is set (`GenerateContentError.promptBlocked`) or when the first candidate's
+  /// finishReason is anything but `.stop` (`.responseStoppedEarly(reason:response:)`), so a block never reached the old
+  /// finishReason check (API-NOTES §3.11). Network errors, timeouts and anything else stay failures ("no answer").
+  static func isDecline(_ error: Error) -> Bool {
+    guard let e = error as? GenerateContentError else { return false }
+    switch e {
+    case .promptBlocked: return isDecline(promptBlocked: true, finishReason: nil)
+    case let .responseStoppedEarly(reason, _): return isDecline(promptBlocked: false, finishReason: reason.rawValue)
+    default: return false
+    }
+  }
+
+  /// Pure: every prompt block, and every finishReason except STOP, MAX_TOKENS and OTHER (the web SDK's `response-error`
+  /// set, API-NOTES §1.10: SAFETY, PROHIBITED_CONTENT, BLOCKLIST, SPII, RECITATION, IMAGE_*, …; an unknown value counts as
+  /// a decline, the side that sends less). MAX_TOKENS / OTHER are "no answer".
+  static func isDecline(promptBlocked: Bool, finishReason: String?) -> Bool {
+    if promptBlocked { return true }
+    guard let r = finishReason else { return false }
+    return !["STOP", "MAX_TOKENS", "OTHER"].contains(r)
   }
 }
 

@@ -86,6 +86,14 @@ describe('ExportCard', () => {
     const noCloud = renderToStaticMarkup(createElement(ExportCard, { master: null, masks: [], crop: null, noCloud: true }));
     expect(noCloud).toContain(esc(S['ui.export.bodyNoCloud']!));
   });
+  it('D-189: no double-check before the copy is ready (it attacks only the exact bytes shown), none without `double`', () => {
+    const double = { sessionId: 's', vault: [], declined: false, views: {}, record: vi.fn(), alive: () => true, deps: { attack: vi.fn(), consent: vi.fn(), grade: vi.fn() } };
+    for (const props of [{ double }, { double, noCloud: true }, {}]) {
+      const html = renderToStaticMarkup(createElement(ExportCard, { master: null, masks: [], crop: null, ...props }));
+      expect(html).not.toContain('export-double');
+    }
+    expect(double.deps.attack).not.toHaveBeenCalled();
+  });
 });
 
 describe('coveredCopyMaxPx (D-187)', () => {

@@ -156,12 +156,14 @@ describe('the import status survives a step round-trip (fix round 2: Check owns 
     // The whole body of run, pinned: importAndSettle (tested below) is the only settle path, with Check's callbacks as is.
     // A source pin cannot see a guard hidden elsewhere (a renamed prop, say): checkState.test.ts drives the component
     // itself through an unmount mid-import and checks that the parent still gets the settled status.
-    const run = code(dz).match(/const run = useCallback\(async \(file: File\) => \{([\s\S]*?)\}, \[getPins, onPhoto, onStatus\]\);/)?.[1];
+    const run = code(dz).match(/const run = useCallback\(async \(file: Blob\) => \{([\s\S]*?)\}, \[getPins, onPhoto, onStatus\]\);/)?.[1];
     expect(run?.replace(/\s+/g, ' ').trim())
       .toBe('busy.current = true; try { await importAndSettle(file, { getPins, importFn: importPhoto, onPhoto, onStatus }); } finally { busy.current = false; }');
-    // The only other calls of the parent's callbacks: a pick's status and clearing the replaced photo (in handle).
-    expect(code(dz).match(/\bonStatus\s*\(/g)).toEqual(['onStatus(']);
+    // The only other calls of the parent's callbacks: a pick's status and clearing the replaced photo (in handle), and
+    // D-190's share-launch lines ("didn't arrive", "too large": nothing stored or over the cap; they start no import).
+    expect(code(dz).match(/\bonStatus\s*\(/g)).toEqual(['onStatus(', 'onStatus(']);
     expect(code(dz)).toContain('if (step.status) onStatus(step.status);');
+    expect(code(dz)).toContain("const shareError = (copyId: 'copy.import.shareMissing' | 'copy.import.tooLarge') => onStatus({ kind: 'error', copyId });");
     expect(code(dz).match(/\bonPhoto\s*\(/g)).toEqual(['onPhoto(']);
     expect(code(dz)).toContain('if (step.clearPhoto) onPhoto(null);');
   });

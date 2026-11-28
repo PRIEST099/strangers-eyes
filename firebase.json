@@ -10,6 +10,13 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      {
+        "source": "/share-target",
+        "destination": "/?shared=missing",
+        "type": 302
+      }
+    ],
     "headers": [
       {
         "source": "/assets/**",
@@ -58,6 +65,15 @@
       },
       {
         "source": "/registerSW.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/share-target.js",
         "headers": [
           {
             "key": "Cache-Control",

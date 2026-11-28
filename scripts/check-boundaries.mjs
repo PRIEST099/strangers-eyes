@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 const WEB_EXT = /\.(c|m)?(ts|js)x?$/; // .ts .tsx .js .jsx .mts .cts .mjs .cjs
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'dev-dist', '.git', 'build', 'DerivedData', '.spm', 'vendor']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'dev-dist', '.git', 'build', 'build-device', 'DerivedData', '.spm', 'vendor']); // build-device: the git-ignored real-iPhone build (D-194)
 export const DEV_MARKER = '__SE_DEV_ONLY__';
 
 function walk(dir, ext, out = []) {
@@ -236,7 +236,7 @@ const WEB_RULES = [
     why: "'firebase/firestore' is loaded only by firebase/atlas.ts." },
   { id: 'R7-localStorage', re: /\blocalStorage\b/, only: ['web/src/core/localPrefs.ts'], exempt: isTest,
     why: 'localStorage is used only through core/localPrefs.ts, never for vault data.' },
-  { id: 'R8-url-input', re: /type\s*=\s*["']url["']|\bnew URL\s*\(/, only: [], scope: (r) => r === 'web/src/ui/components/ImportDropzone.tsx',
+  { id: 'R8-url-input', re: /type\s*=\s*["']url["']|\bnew URL\s*\(/, only: [], scope: (r) => r === 'web/src/ui/components/ImportDropzone.tsx' || r === 'web/src/ui/shareTarget.ts', // D-190: + the share-target handoff
     why: 'Photos come from local files only; no URL input (CLAUDE.md invariant 9).' },
   // R9: NO `console` identifier at all where vault data, pin coordinates or the original photo's GPS flow. The bare
   // word (T-053 fix round 3; it was `console.<method>(` only) also catches console['log'](…), console?.log(…), a

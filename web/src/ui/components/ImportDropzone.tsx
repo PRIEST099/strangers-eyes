@@ -7,6 +7,11 @@
 // OWNED BY THE PARENT (screens/Check.tsx keeps it next to the master): this component mounts only while the Import step
 // is shown, so a step round-trip must show the panel that matches the stored master, not an idle dropzone. The
 // decisions are pure functions in ui/importTransfer.ts. The original file is handed to tier0/importPhoto and never kept.
+// D-190: opened by the Web Share Target (`#/check?shared=1`), it takes the shared photo from Cache Storage (deleted at
+// once, ui/shareTarget.ts) and shows it with "Check this photo" (any site can POST a form to /share-target, so a shared
+// photo is never imported without the user's click); that click starts it exactly like a picked file. If none arrived
+// (`shared=1` with nothing stored, or Hosting's `shared=missing`) it says copy.import.shareMissing; over the cap
+// (`shared=large`), copy.import.tooLarge.
 import { useCallback, useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { t } from '../../core/strings';
 import type { GpsPinLike } from '../../tier0/gpsWarning';
@@ -14,7 +19,9 @@ import { importPhoto, type ImportedPhoto } from '../../tier0/importPhoto';
 import {
   importAndSettle, pickFromTransfer, pickStep, refuseDragOutsideZone, statusLines, type ImportStatus, type TransferPick,
 } from '../importTransfer';
+import { hashWithoutShareFlag, sharedLaunch, takeSharedPhoto } from '../shareTarget';
 import { Art } from './Art';
+import { Button } from './Button';
 import { Icon } from './Icon';
 
 export interface ImportDropzoneProps {
@@ -59,12 +66,17 @@ export function ImportDropzone({ getPins, status, onStatus, onPhoto }: ImportDro
   const busy = useRef(false);
   const [dragging, setDragging] = useState(false);
   const statusId = useId();
+  /** A photo shared to the app, waiting for "Check this photo" (memory only; the share cache is already deleted). */
+  const [shared, setShared] = useState<{ photo: Blob; url: string } | null>(null);
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  useEffect(() => () => { if (shared) URL.revokeObjectURL(shared.url); }, [shared]);
 
   // The result always reaches the parent, even if this step was left meanwhile: the parent outlives this component,
   // and its `busy` status must settle (to ready or an error) or the step would refuse every later pick. The settle
   // step is ui/importTransfer.importAndSettle (Node-tested): the parent's callbacks go to it unwrapped, never behind a
   // "still mounted?" guard. ui/checkState.test.ts drives this component through an unmount mid-import to pin that.
-  const run = useCallback(async (file: File) => {
+  const run = useCallback(async (file: Blob) => {
     busy.current = true;
     try {
       await importAndSettle(file, { getPins, importFn: importPhoto, onPhoto, onStatus });
@@ -73,12 +85,37 @@ export function ImportDropzone({ getPins, status, onStatus, onPhoto }: ImportDro
     }
   }, [getPins, onPhoto, onStatus]);
 
-  const handle = useCallback((pick: TransferPick<File>) => {
+  const handle = useCallback((pick: TransferPick<Blob>) => {
+    setShared(null); // any pick replaces a shared photo still waiting for its click
     const step = pickStep(busy.current || status.kind === 'busy', pick);
     if (step.clearPhoto) onPhoto(null);
     if (step.status) onStatus(step.status);
     if (step.start) void run(step.start);
   }, [onPhoto, onStatus, run, status.kind]);
+
+  // D-190: a photo shared to the installed PWA. Once per mount (the ref survives StrictMode's second effect run); the
+  // flag leaves the hash first, so a reload or a step round-trip never takes it again. The photo comes from this
+  // device's Cache Storage only (written by web/public/share-target.js); no URL from the share is ever read.
+  const sharedStarted = useRef(false);
+  useEffect(() => {
+    const launch = sharedLaunch(window.location.hash);
+    if (sharedStarted.current || !launch) return;
+    sharedStarted.current = true;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + hashWithoutShareFlag(window.location.hash));
+    // Nothing to import: the line says why (it starts no import).
+    const shareError = (copyId: 'copy.import.shareMissing' | 'copy.import.tooLarge') => onStatus({ kind: 'error', copyId });
+    const missing = () => shareError('copy.import.shareMissing');
+    if (launch === 'tooLarge') { shareError('copy.import.tooLarge'); return; }
+    if (launch === 'missing' || typeof caches === 'undefined') { missing(); return; }
+    void takeSharedPhoto(caches, Date.now()).then((photo) => {
+      if (!photo) { missing(); return; }
+      if (live.current) setShared({ photo, url: URL.createObjectURL(photo) });
+    });
+  }, [onStatus]);
+  const onUseShared = () => {
+    if (!shared) return;
+    handle({ kind: 'file', file: shared.photo });
+  };
 
   // Paste anywhere on the page while the import step is shown (not into a text field). A drag outside the zone is
   // refused (no copy cursor), so the browser never opens a dropped file or follows a dropped link.
@@ -120,6 +157,16 @@ export function ImportDropzone({ getPins, status, onStatus, onPhoto }: ImportDro
   const lines = statusLines(status);
   return (
     <div className="flex flex-col gap-2">
+      {shared && (
+        <div className="flex flex-col items-start gap-3 rounded-card border border-line bg-surface-2 p-4 text-body" data-testid="shared-photo">
+          <p className="font-medium">{t('ui.import.shared.title')}</p>
+          <img src={shared.url} alt={t('ui.import.shared.alt')} className="block h-auto max-h-48 w-auto max-w-full rounded-card ring-1 ring-line-strong" />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" data-action="use-shared" onClick={onUseShared}>{t('ui.import.shared.use')}</Button>
+            <Button variant="secondary" data-action="discard-shared" onClick={() => setShared(null)}>{t('ui.import.shared.discard')}</Button>
+          </div>
+        </div>
+      )}
       <input
         ref={inputRef}
         type="file"

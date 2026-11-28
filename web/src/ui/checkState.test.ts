@@ -276,7 +276,7 @@ describe('ImportDropzone: the parent always gets the settled status, even after 
 
   /** Mount, drop a file, (optionally) unmount before importPhoto settles, then settle it. The parent's calls, in order. */
   async function dropThen(settle: (r: { ok: (v: ImportResult) => void; fail: (e: unknown) => void }) => void, leave: boolean) {
-    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), location: { hash: '#/check' } }); // D-190: not a share launch
     let ok!: (v: ImportResult) => void;
     let fail!: (e: unknown) => void;
     rt.importPhoto.mockImplementationOnce(() => new Promise<ImportResult>((res, rej) => { ok = res; fail = rej; }));
@@ -306,7 +306,7 @@ describe('ImportDropzone: the parent always gets the settled status, even after 
     ['a HEIC error', HEIC_ERROR],
     ['busy (remounted after a round trip mid-import)', BUSY], // final review: a mount-time reset of busy survived
   ] as Array<[string, ImportStatus]>)('unmounting a settled dropzone (%s) calls neither onStatus nor onPhoto', (_, status) => {
-    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), location: { hash: '#/check' } }); // D-190: not a share launch
     const calls: unknown[] = [];
     rt.render(ImportDropzone, {
       getPins: async () => [PIN], status,

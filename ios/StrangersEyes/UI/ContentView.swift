@@ -12,6 +12,7 @@ struct ContentView: View {
   @State private var showVault = false
   @State private var showJudge = false
   @State private var showSettings = false
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
     @Bindable var model = model
@@ -49,6 +50,14 @@ struct ContentView: View {
       .sheet(isPresented: $showSettings) { SettingsView() }
       .sheet(isPresented: Binding(get: { model.stage == .consent || model.stage == .reattackConsent }, set: { if !$0 { if model.stage == .consent || model.stage == .reattackConsent { model.cancelConsent() } } })) {
         ConsentView()
+      }
+      // D-190: a photo from the "Check before posting" share extension goes into the same import as the picker.
+      .onChange(of: scenePhase, initial: true) { _, phase in
+        // The daily cap is per local day: re-read it on return (the card may have been left open past midnight).
+        if phase == .active { model.refreshDailyCap(); Task { await model.pickUpSharedImage() } }
+      }
+      .onChange(of: model.welcomeAccepted) { _, ok in
+        if ok { Task { await model.pickUpSharedImage(inbox: nil) } }
       }
       .onChange(of: pick) { _, item in
         guard let item else { return }
@@ -139,6 +148,14 @@ struct ContentView: View {
     case .prescreened, .consent:
       Button(Strings.t("ui.prescreen.cloud")) { Task { await model.prepareConsent() } }
         .buttonStyle(.borderedProminent).accessibilityIdentifier("cloudButton")
+        .disabled(model.dailyCapReached || model.declinedThisPhoto)
+      if model.declinedThisPhoto {
+        // Invariant 7: the double-check of this photo's copy was declined, so the photo isn't sent again.
+        Text(Strings.t("ui.fix.declined")).font(.caption).foregroundStyle(.secondary)
+      } else if model.dailyCapReached {
+        Text(Strings.t("copy.err.dailyCap", ["cap": String(DailyAttackCounter.cap)])).font(.caption).foregroundStyle(.secondary)
+          .accessibilityIdentifier("dailyCapReached")
+      }
       if model.stage == .prescreened { CoveredCopyCard(stillNear: false, noCloud: true) }
     case .verdict:
       if let r = model.first { VerdictCard(round: r) }

@@ -63,7 +63,8 @@ import { VerdictCard } from '../components/VerdictCard';
 import { ImportDropzone } from '../components/ImportDropzone';
 import { PrescreenPanel } from '../components/PrescreenPanel';
 import { StepperNav } from '../components/StepperNav';
-import { ExportCard, maskKey, nearAPin } from '../check/ExportCard';
+import { ExportCard, maskKey, nearAPin, type DoubleCheckProps } from '../check/ExportCard';
+import { doubleReduce, emptyDouble, unreadable, withDoubleChecks, type DoubleEvent, type DoubleSession } from '../check/doubleCheck';
 import { BUILT_STEPS, CHECK_START, checkReducer, fixBlocked, latestResult, maskedCandidate, settledReattack } from '../checkState';
 import { useOcrWarm } from '../hooks/useOcrWarm';
 import { useLedgerEntries } from '../hud/useLedger';
@@ -362,9 +363,18 @@ export function Check({ judge = null }: { judge?: JudgeCheck | null } = {}) {
     focusedOpen.current = true;
     openedVerdict.current?.focus();
   }, [seal, verdict]);
+  // ---------- D-189: the session's double-checks (held here, not in the card: survives a remount; the receipt counts them) ----------
+  const [dblRec, setDblRec] = useState<DoubleSession>(() => emptyDouble(''));
+  const sid = session.current.id;
+  const dblSession = dblRec.sessionId === sid ? dblRec : emptyDouble(sid);
+  const recordDouble = useCallback((forSid: string, e: DoubleEvent) => {
+    if (!mounted.current || session.current.id !== forSid) return; // an older photo's run: dropped
+    setDblRec((cur) => doubleReduce(cur, forSid, e));
+  }, []);
   // ---------- Fix → Re-attack (T-078..T-080) ----------
   const maxRounds = rc?.maxFixRounds ?? 3;
-  const blocked = fixBlocked(state, maxRounds);
+  // A refusal during a double-check ends S3 for this photo like any other (invariant 7; the gate also refuses it).
+  const blocked = dblSession.refused ? 'declined' : fixBlocked(state, maxRounds);
   const blockedCopy = blocked === 'declined' ? t('ui.fix.declined') : blocked === 'noResult' ? t('ui.fix.needsResult') : blocked === 'maxRounds' ? t('copy.fix.maxRounds') : null;
   const re = state.reattack;
   const applied = state.fix.applied;
@@ -444,6 +454,11 @@ export function Check({ judge = null }: { judge?: JudgeCheck | null } = {}) {
   const onDeviceCalls = allOutcomes.filter((o) => refOf(o)?.route === 'ON_DEVICE').length;
   // F-332: a guess check that ran as simple rules because the model was missing or failed ('skipped' had nothing to check).
   const rulesFallbacks = allOutcomes.filter((o) => { const r = refOf(o); return r?.route === 'RULES_ONLY' && r.fallback !== 'skipped'; }).length;
+  // The receipt also counts the session's double-check attacks and their on-device grades (D-189 review).
+  const receipt = useMemo(() => {
+    const w = withDoubleChecks(allOutcomes, onDeviceCalls, rulesFallbacks, dblSession);
+    return receiptParams(w.outcomes, w.onDevice, w.rulesFallbacks);
+  }, [allOutcomes, onDeviceCalls, rulesFallbacks, dblSession]);
   const prevSentMasks = re.lastSentMasks;
   const fixAction = blocked === null && latest ? (
     <Button variant="primary" data-action="fix" onClick={onToFix}>{state.reattack.rounds > 0 ? t('ui.fix.again') : t('copy.fix.button')}</Button>
@@ -519,6 +534,16 @@ export function Check({ judge = null }: { judge?: JudgeCheck | null } = {}) {
 
   const devFake = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('fakeAdv') : null;
   const devNano = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('fakeNano') : null;
+  // D-189: what the covered copy's "Double-check this exact copy" needs. Not offered after a decline or block (invariant
+  // 7), nor after a cut-off or unreadable answer (main attack, re-attack or a double-check: never resent, D-129).
+  const unreadableInSession = (outcome !== null && unreadable(outcome)) || re.history.some(unreadable);
+  const exportDouble: DoubleCheckProps | undefined = vault ? {
+    sessionId: sid, vault, theta: vaultScan.threshold(), ...(rc ? { bands: rc.bandsM } : {}), ...(judgeTag ? { judge: judgeTag } : {}),
+    declined: blocked === 'declined' || dblSession.noMore || unreadableInSession,
+    views: dblSession.views,
+    record: (e) => recordDouble(sid, e),
+    alive: () => mounted.current && session.current.id === sid,
+  } : undefined;
 
   // Tier-0 runs once per photo, when the Pre-screen step is first shown (and again after Try again). The run number is
   // the epoch (D-133): never started twice for one epoch (StrictMode runs an effect twice in dev), and the reducer
@@ -603,7 +628,7 @@ export function Check({ judge = null }: { judge?: JudgeCheck | null } = {}) {
                 verdict={verdict.v} vault={vault} referee={refereeRow(verdict.ref)} headingLevel={3}
                 actions={fixAction ?? (blockedCopy ? <p className="text-small text-muted">{blockedCopy}</p> : null)}
               />
-              <ExportCard key={`v${maskKey(fixMasks, applied?.crop ?? null)}`} master={master.current?.canvas ?? null} masks={fixMasks} crop={applied?.crop ?? null} stillNear={nearAPin(compare?.cmp.after ?? verdict.v)} />
+              <ExportCard key={`v${maskKey(fixMasks, applied?.crop ?? null)}`} master={master.current?.canvas ?? null} masks={fixMasks} crop={applied?.crop ?? null} stillNear={nearAPin(compare?.cmp.after ?? verdict.v)} double={exportDouble} />
             </div>
           ) : (
             <p className="mt-3 text-body text-muted">{outcome?.kind === 'result' && vault ? t('copy.ref.running') : t('ui.verdict.loading')}</p>
@@ -648,9 +673,9 @@ export function Check({ judge = null }: { judge?: JudgeCheck | null } = {}) {
                   </ul>
                 </div>
               )}
-              <ReceiptTiles {...receiptParams(allOutcomes, onDeviceCalls, rulesFallbacks)} />
-              <p className="border-t border-dashed border-line-strong pt-3 font-mono text-small text-muted" data-testid="receipt">{t('copy.receipt.line', receiptParams(allOutcomes, onDeviceCalls, rulesFallbacks))}</p>
-              <ExportCard key={`r${rounds}:${maskKey(fixMasks, applied?.crop ?? null)}`} master={master.current?.canvas ?? null} masks={fixMasks} crop={applied?.crop ?? null} stillNear={nearAPin(compare.cmp.after)} />
+              <ReceiptTiles {...receipt} />
+              <p className="border-t border-dashed border-line-strong pt-3 font-mono text-small text-muted" data-testid="receipt">{t('copy.receipt.line', receipt)}</p>
+              <ExportCard key={`r${rounds}:${maskKey(fixMasks, applied?.crop ?? null)}`} master={master.current?.canvas ?? null} masks={fixMasks} crop={applied?.crop ?? null} stillNear={nearAPin(compare.cmp.after)} double={exportDouble} />
             </div>
           ) : (
             <p className="mt-3 text-body text-muted">{t('ui.verdict.loading')}</p>

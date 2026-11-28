@@ -741,6 +741,7 @@ The `firebase.json` body lives only in ARCH §15.4, and then in `/firebase.json`
 - The live URLs are `PROJECT_ID.web.app` and `PROJECT_ID.firebaseapp.com`.
 - `firebase init hosting` would prompt for a public dir and SPA mode, and may offer App Hosting. Claude writes `firebase.json` by hand instead (RUNBOOK §1.1).
 - **Don't** send COEP `require-corp`; it would probably break reCAPTCHA (inferred).
+- **Redirects** `[VERIFIED: docs research/_vendor-docs/docs/hosting-full.md "Configure redirects", Nov 28]`: `"redirects": [{ "source" (glob) | "regex", "destination", "type" }]` inside `hosting`. `type` is `301` or `302` only (no 303 is documented). `destination` is "a static URL … relative or an absolute path". Redirects are matched against the URL path "at the start of every request", before static files, and the first matching rule wins. No HTTP method is mentioned, so a POST is redirected like a GET. Per the Fetch spec, the browser then follows a 301/302 after a POST with a GET. D-190 uses `{ "source": "/share-target", "destination": "/?shared=missing", "type": 302 }`. That catches a share-sheet POST that no service worker answered. A query string or fragment in `destination` is not documented (U-64), so the app reads a query, not a hash.
 
 **Unverified:**
 - U-20 `[MOOT, Nov 20]`: `firebase.json` uses one header entry per file (`/`, `/index.html`, `/sw.js`, `/registerSW.js`, `/manifest.webmanifest`), not a `/@(…)` glob. `curl -I` on the deployed site shows `no-cache` on each.
@@ -1038,6 +1039,16 @@ The macOS host's own FM does support tool calling, at 10–26 s per call. Physic
 `GenerativeModelSession.GenerationError` cases: `assetsUnavailable`, `decodingFailure`, `concurrentRequests`, `unsupportedPromptContent`, `internalError(_, underlyingError:)`, `invalidFunctionCall`, `maxFunctionCallTurnsExceeded`. The enum is `@nonexhaustive`, so add `@unknown default` `[VERIFIED: src]`.
 
 `concurrentRequests` means device jobs must be serialised (ARCH §19.3 uses an actor). A cloud refusal shows "on-device findings only" and is **never** retried.
+
+**Cloud blocks THROW; they are never returned** `[VERIFIED: src ios/.spm/checkouts/firebase-ios-sdk/FirebaseAI/Sources/GenerativeModel.swift (generateContent, after loadRequest) and GenerateContentError.swift, 12.19.3, 2026-11-28]`:
+- `promptFeedback.blockReason` set → `throw GenerateContentError.promptBlocked(response:)`.
+- first candidate's `finishReason` is anything but `.stop` → `throw GenerateContentError.responseStoppedEarly(reason: FinishReason, response:)`. That includes `.safety`, `.prohibitedContent`, `.blocklist`, `.spii`, `.recitation`, every `.image*` value, and also `.maxTokens` and `.other`.
+- all candidates empty → `throw GenerateContentError.internalError(underlying: InvalidCandidateError.emptyContent…)`.
+- HTTP / network errors are rethrown through `GenerativeModel.generateContentError(from:)`.
+- Other cases: `internalError(underlying:)` and `promptImageContentError(underlying:)`.
+- `FinishReason` and `PromptFeedback.BlockReason` are structs with `public static let` values and a `public let rawValue: String` (`"SAFETY"` …). They are `Hashable`, not enums.
+
+So code that checks `response.candidates.first?.finishReason == .safety` after `generateContent` can never see a block. `FirebaseCloudTransport.isDecline(_:)` (ios/StrangersEyes/AI/EgressGate.swift) catches `promptBlocked`, and `responseStoppedEarly` with any reason except `MAX_TOKENS` / `OTHER`, and returns them as a **decline** (`CloudReply.declined`). This is the same set as the web `response-error` in §1.10. AppModel then sets `declinedThisSession` / `declinedThisPhoto`: no double-check and no re-attack follow (invariant 7). `MAX_TOKENS`, `OTHER`, network errors and the gate's deadline stay "no answer" (`cloudFailed`, `ui.adv.noAnswerIOS`).
 
 ### 3.12 Auth and Remote Config (iOS)
 
@@ -1708,6 +1719,7 @@ Every row is still unconfirmed. **When** refers to the PLAN schedule:
 | U-61 | refusals on the hero/Judge scenes (doorstep-like, name-tag props), which may differ from G1's street photos | pass B ×10 per scene once props exist | when T-010 photos exist |
 | U-62 | fix efficacy: does masking cited removable clues move pass B's closest band outward? How often is `radius_km ≤ 1` (needed for red "within 1 km" under D-10)? | on 3 spike photos: mask cited removable clues, re-run B ×3 | Day 1 (b) add-on |
 | U-63 | cold first-visit load (~23 MB before Tier-0) on a judge-like network | DevTools throttling on the hosted URL; time to "Tier-0 ready" | first hosted deploy |
+| U-64 | Hosting redirect `destination` with a query string (`/?shared=missing`, D-190): kept as written? A fragment is not used at all | after the next deploy: `curl -sI -X POST https://strangers-eyes.web.app/share-target` should show `302` and `location: /?shared=missing`. If the query is dropped, the share lands on `/` (home, no error page, photo not delivered) | next Hosting deploy |
 
 ---
 
