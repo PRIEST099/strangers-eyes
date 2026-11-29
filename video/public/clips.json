@@ -6,7 +6,8 @@
   "castle": 55.08,
   "gate": 40.45,
   "sealed": 59.67,
-  "export": 85.84
+  "export": 85.84,
+  "double": 69.75
  },
  "marks": {
   "judge-home": {
@@ -53,6 +54,15 @@
    "card": 65.71,
    "make": 67.71,
    "ready": 78.18
+  },
+  "double": {
+   "picked": 0.35,
+   "verdict": 29.88,
+   "card": 34.34,
+   "make": 35.86,
+   "ready": 38.29,
+   "send": 42.41,
+   "result": 61.12
   }
  },
  "aiRequests": {
@@ -62,6 +72,7 @@
   "castle": 0,
   "gate": 0,
   "sealed": 0,
-  "export": 0
+  "export": 0,
+  "double": 2
  }
 }

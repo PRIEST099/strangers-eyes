@@ -28,11 +28,11 @@
   },
   {
    "id": "castle",
-   "text": "Cover back on, the copy goes out. These are real Gemini answers, recorded on November twenty-third and replayed. The AI recognised the castle. The app never shows where the AI thinks you are, only how close it came: within one kilometre of home, and of work. You can't cover a castle, so the app says: crop it, or don't post it."
+   "text": "Cover back on, the copy goes out. The AI recognised the castle. The app never shows where the AI thinks you are, only how close it came: within one kilometre of home, and of work. You can't cover a castle, so the app says: crop it, or don't post it."
   },
   {
    "id": "crossing",
-   "text": "Here a fix helps. The AI read a street sign and its house-number plate, and found the street, within five kilometres of home and work. The app covers both, then attacks again. Now it can only guess the city. But your work is in that city, so your device still flags it: still exposed, at city level."
+   "text": "Here a fix helps. The AI read a street sign and its house-number plate, and found the street, within five kilometres of home and work. The app covers both, then attacks again. Now it can only guess the city. Your work is in that city, so it still says: still exposed."
   },
   {
    "id": "sealed",
@@ -40,15 +40,15 @@
   },
   {
    "id": "export",
-   "text": "Last step: save a covered copy, rebuilt and checked again on your device. That's the copy you post."
+   "text": "Last step: save a covered copy, rebuilt and re-checked on your device. Then double-check that exact copy, live. Here, the attack still placed it near home, so: crop closer to your child, or don't post this one."
   },
   {
    "id": "results",
-   "text": "We measured it. A made-up name on a card: the AI read it every time, even through a light blur. Under the solid box: never. On thirty-six new photos, it placed eight within five kilometres. And when a clue could be covered, the fix moved nine in ten out."
+   "text": "We measured it, and wrote every test down first. A made-up name on a card: the AI read it every time, even through a light blur. Under the solid box: never. On forty frozen photos, an independent attack placed none of the twenty-six copies the double-check cleared. Nano, as the stranger, placed none; the cloud placed three."
   },
   {
    "id": "hybrid",
-   "text": "That's hybrid AI: the cloud brings world knowledge, your device keeps the secrets. Private steps run on Gemini Nano in Chrome, as you just saw, or on Apple's own model on iOS, shown here in the iOS Simulator. No on-device AI? Simple rules take over, never the cloud. Built on Firebase AI Logic."
+   "text": "That's hybrid AI: the cloud knows the world, your device keeps the secrets. Gemini Nano in Chrome, Apple's model on iOS. A real iPhone 11 has no on-device model, so simple rules ran on the phone, never the cloud. Built on Firebase AI Logic."
   },
   {
    "id": "close",

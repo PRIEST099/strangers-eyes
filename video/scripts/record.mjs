@@ -111,6 +111,23 @@ const CLIPS = {
   ] },
   // D-185, the covered copy: judge-02 to "Risk reduced", then "Make the covered copy": rebuilt and re-checked on the
   // device, the exact bytes shown with the check line and Save.
+  // D-195: the castle, replayed from the recording (Simulate offline), then Simulate offline is switched OFF and the
+  // covered copy gets ONE live double-check (2 Gemini calls at most). Whatever it shows is what the video shows.
+  double: { offline: true, hash: '#/judge', steps: [
+    { waitText: 'Run all' }, { toggle: 'Autoplay', on: true }, { wait: 300 }, { click: CASTLE }, { mark: 'picked' },
+    { waitText: VERDICTS, timeout: 240000 }, { mark: 'verdict' }, { wait: 1500 },
+    { waitText: 'Make the covered copy', timeout: 60000 },
+    // The app caches prefs and hears other tabs' changes through 'storage'; the stepper click re-renders the card.
+    { js: "localStorage.removeItem('se.dev.simulateOffline'); window.dispatchEvent(new StorageEvent('storage', { key: 'se.dev.simulateOffline', oldValue: '1', newValue: null, storageArea: localStorage })); true" },
+    { click: 'Attack' }, { wait: 1500 }, { waitText: 'Make the covered copy', timeout: 30000 },
+    { scroll: 'Save a covered copy', block: 'start', ms: 1400 }, { mark: 'card' }, { wait: 1500 },
+    { clickHas: 'Make the covered copy' }, { mark: 'make' },
+    { waitText: '0 private words', timeout: 240000 }, { mark: 'ready' }, { wait: 1200 },
+    { scroll: ['Send this copy twice', 'Double-check this exact copy'], block: 'center', ms: 1400 }, { wait: 1500 },
+    { clickHas: 'Send this copy twice' }, { mark: 'send' },
+    { waitText: ['Double-checked:', 'Still placeable', 'Still linked', "didn't answer for this copy"], timeout: 240000 }, { mark: 'result' }, { wait: 300 },
+    { scroll: ['Double-checked:', 'Still placeable', 'Still linked', "didn't answer for this copy"], block: 'center', ms: 1400 }, { wait: 7000 },
+  ] },
   export: { offline: true, hash: '#/judge', steps: [
     { waitText: 'Run all' }, { toggle: 'Autoplay', on: true }, { wait: 300 }, { click: CROSSING }, { mark: 'picked' },
     { waitText: ['Risk reduced', 'Still exposed'], timeout: 240000 }, { mark: 'after' }, { wait: 300 },
@@ -231,6 +248,7 @@ async function record(name, clip) {
         if (!ok && !st.optional) throw new Error(`no control "${st.click ?? st.clickHas}"`);
         if (!ok) console.log(`  (optional "${st.click ?? st.clickHas}" not there)`);
       }
+      if (st.js) await evaluate(st.js); // a page-side switch (e.g. turning the app's own Simulate offline off mid-clip)
       if (st.net) {
         await send('Network.emulateNetworkConditions', { offline: st.net === 'off', latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
       }

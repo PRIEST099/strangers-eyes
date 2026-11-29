@@ -267,14 +267,14 @@ export const Gate = () => (
 
 // ---------------------------------------------------------------- 7 the castle: real answer, red, nothing to fix
 export const Castle = () => {
-  const split = useAt(8.9, 16);
+  const split = useAt(4.6, 16);
   return (
     <AbsoluteFill>
-      <Sequence durationInFrames={S(8.9)}>
-        <Full clip="castle" from={mark('castle', 'consent', -0.8)} to={mark('castle', 'verdict', 2.94)} sec={8.9} z0={1} z1={1.1} origin="30% 45%" />
-        <Sequence from={S(3.4)}><div style={{ position: 'absolute', left: 560, top: 110 }}><Chip color={C.cloud} bg="rgba(10,11,15,0.92)" size={30}>Real Gemini answer · recorded Nov 23 · replayed</Chip></div></Sequence>
+      <Sequence durationInFrames={S(4.6)}>
+        <Full clip="castle" from={mark('castle', 'attack', -0.6)} to={mark('castle', 'verdict', 2.94)} sec={4.6} z0={1} z1={1.1} origin="30% 45%" />
+        <Sequence from={S(0.6)}><div style={{ position: 'absolute', left: 560, top: 110 }}><Chip color={C.cloud} bg="rgba(10,11,15,0.92)" size={30}>Real Gemini answer · recorded Nov 23 · replayed</Chip></div></Sequence>
       </Sequence>
-      <Sequence from={S(8.9)} durationInFrames={S(7.3)}>
+      <Sequence from={S(4.6)} durationInFrames={S(6.9)}>
         <AbsoluteFill style={{ background: C.bg }}>
           <div style={{ position: 'absolute', left: 40, top: 120, width: 1060, height: 600, borderRadius: 18, overflow: 'hidden', transform: `scale(${1 - 0.0 * split})` }}>
             <Freeze frame={0}><div style={{ width: 1920, height: 1080, transform: 'scale(0.75)', transformOrigin: 'top left', marginLeft: -60 }}><Full clip="castle" from={mark('castle', 'verdict', 2.54)} to={mark('castle', 'verdict', 3.54)} sec={1} /></div></Freeze>
@@ -283,14 +283,14 @@ export const Castle = () => {
             <RingMap w={680} h={460} rings={[{ r: 70, label: '1 km', color: C.red }, { r: 150, label: '5 km', color: C.amber }]} highlight={0} />
             <div style={{ display: 'flex', gap: 14, marginTop: 18 }}><Chip color={C.red}>Home: within 1 km</Chip><Chip color={C.red}>Work: within 1 km</Chip></div>
             <div style={{ fontSize: 22, color: C.muted, marginTop: 12 }}>rings around your own places · worked out on your device</div>
-            <div style={{ marginTop: 22, opacity: useAt(11.0) }}><Chip color={C.muted} size={26}>Where the AI thinks you are: never shown</Chip></div>
+            <div style={{ marginTop: 22, opacity: useAt(5.2) }}><Chip color={C.muted} size={26}>Where the AI thinks you are: never shown</Chip></div>
           </div>
           <div style={{ position: 'absolute', left: 40, top: 40 }}><StepStrip active={3} current={3} small /></div>
         </AbsoluteFill>
       </Sequence>
-      <Sequence from={S(16.2)}>
-        <Full clip="castle" from={mark('castle', 'nofix', -0.78)} to={mark('castle', 'nofix', 4.92)} sec={5.0} z0={1.08} z1={1.14} origin="0% 62%" />
-        <Stamp text="Crop it, or don't post it" color={C.red} at={0.6} x={980} y={840} rot={-4} />
+      <Sequence from={S(11.5)}>
+        <Full clip="castle" from={mark('castle', 'nofix', -0.78)} to={mark('castle', 'nofix', 4.92)} sec={5.1} z0={1.08} z1={1.14} origin="0% 62%" />
+        <Stamp text="Crop it, or don't post it" color={C.red} at={2.6} x={980} y={840} rot={-4} />
       </Sequence>
       <RealTag />
     </AbsoluteFill>
@@ -321,7 +321,7 @@ export const Crossing = () => (
     <Sequence from={S(10.8)}>
       <Full clip="crossing" from={mark('crossing', 'after', -0.3)} sec={7.1} />
       <Sequence from={S(0.9)}><div style={{ position: 'absolute', left: 150, top: 920 }}><Chip color={C.green} bg="rgba(10,11,15,0.92)" size={32}>Attacked again: city level only</Chip></div></Sequence>
-      <Stamp text="Still exposed · your work is in that city" color={C.amber} at={4.9} x={900} y={150} rot={-3} />
+      <Stamp text="Still exposed · your work is in that city" color={C.amber} at={1.7} x={900} y={150} rot={-3} />
     </Sequence>
     <RealTag />
     <StepCorner active={4} />
@@ -374,18 +374,27 @@ export const Sealed = () => {
 
 // ---------------------------------------------------------------- 9b the covered copy (D-185)
 export const Export = () => {
+  // D-195: the castle's covered copy (real app, Gemini Nano in the browser), then ONE live double-check recorded on
+  // Nov 29 (public/clips/double.mp4). The outcome is whatever the app showed: "Still placeable".
   const sec = sceneSec('export');
   const card = useAt(0, 14) - useAt(0.8, 16);
-  const a = mark('export', 'card', -0.3), b = mark('export', 'ready', -0.3);
-  const t1 = 2.5;
+  const m = (k: string, plus = 0) => mark('double', k, plus);
+  const t1 = 4.4, t2 = 7.2;
   return (
     <AbsoluteFill>
-      <Sequence from={S(0.8)} durationInFrames={S(t1 - 0.8)}><Full clip="export" from={a} to={a + 2.4} sec={t1 - 0.8} z0={1.02} z1={1.05} origin="30% 30%" /><RealTag /></Sequence>
-      <Sequence from={S(t1)}>
-        <Full clip="export" from={b} sec={Math.max(1, sec - t1)} z0={1.02} z1={1.08} origin="30% 30%" />
-        <Sequence from={S(0.8)}><Callout x={1180} y={780} tx={420} ty={950} w={620} text="Re-checked: no hidden data, 0 faces, 0 private words" color={C.teal} /></Sequence>
-        <RealTag text="REAL APP · made on this device, nothing is sent · about 10 s of checking cut" />
+      <Sequence from={S(0.8)} durationInFrames={S(t1 - 0.8)}>
+        <Full clip="double" from={m('card', -0.3)} to={m('ready', 1.6)} sec={t1 - 0.8} z0={1.02} z1={1.06} origin="40% 40%" />
+        <Sequence from={S(1.6)}><Callout x={1180} y={780} tx={420} ty={950} w={620} text="Re-checked: no hidden data, 0 faces, 0 private words" color={C.teal} /></Sequence>
       </Sequence>
+      <Sequence from={S(t1)} durationInFrames={S(t2 - t1)}>
+        <Full clip="double" from={m('ready', 2.2)} to={m('send', 1.6)} sec={t2 - t1} z0={1.04} z1={1.08} origin="40% 55%" />
+        <Sequence from={S(0.4)}><div style={{ position: 'absolute', left: 120, top: 820 }}><Chip color={C.cloud} bg="rgba(10,11,15,0.92)" size={32}>Double-check: this exact copy, attacked live</Chip></div></Sequence>
+      </Sequence>
+      <Sequence from={S(t2)}>
+        <Full clip="double" from={m('result', -0.2)} sec={Math.max(1, sec - t2)} z0={1.06} z1={1.12} origin="40% 55%" />
+        <Stamp text="Crop closer, or don't post this one" color={C.amber} at={3.0} x={930} y={150} rot={-3} />
+      </Sequence>
+      <RealTag text="REAL APP · Gemini Nano in this browser · castle replayed from the Nov 23 recording, then one live double-check (Nov 29) · the wait for the answer is cut" />
       <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', background: C.bg, opacity: Math.max(0, card) }}>
         <div style={{ fontSize: 72, fontWeight: 900 }}>The copy to post</div>
       </AbsoluteFill>
@@ -403,8 +412,10 @@ const NameCard = ({ mode, w = 360 }: { mode: 'blur' | 'solid'; w?: number }) => 
   </div>
 );
 // D-186: names first (the lunchbox test), then places, then the fix. Cues from the narration's pauses (results.wav).
-const RES_CUE = { names: 0.2, blur: 3.0, solid: 7.9, grid: 8.7, count: 9.6, fix: 12.6 };
-const FIXLOOP = { maskable: 10, movedMaskable: 9 } as const; // docs/fix-loop-measurement.md (3 runs)
+const RES_CUE = { names: 0.2, blur: 4.8, solid: 8.4, grid: 10.4, count: 11.4, fix: 16.6 };
+// D-192 / D-193 (docs/covered-copy-attack.md, docs/nano-vs-cloud-attacker.md): pre-registered, 40 photos frozen by SHA-256.
+const HELD = { clear: 26, placed: 0, ci: '0–13%', frozen: 40, fresh: 32, flagged: 3, flaggedOf: 3 } as const;
+const NANO = { copies: 36, answered: 5, nanoPlaced: 0, cloudPlaced: 3 } as const;
 export const Results = () => {
   const t = useSec();
   const namesIn = useAt(RES_CUE.names, 14);
@@ -412,11 +423,10 @@ export const Results = () => {
   const solid = useAt(RES_CUE.solid, 12);
   const device = useAt(RES_CUE.solid, 12);
   const grid = useAt(RES_CUE.grid, 15);
-  const count = Math.min(BENCH.located5, Math.floor(interpolate(t, [RES_CUE.count, RES_CUE.count + 2.2], [0, BENCH.located5 + 0.99], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })));
+  const count = HELD.placed; // nothing to count up: 0 of 26
   const fix = useAt(RES_CUE.fix, 12);
-  const RED = [2, 7, 11, 16, 20, 25, 29, 33];
   // Hooks run on every frame (never inside a conditional block): one entrance per tile.
-  const tileP = Array.from({ length: BENCH.scored }, (_, k) => useAt(RES_CUE.grid + 0.1 + k * 0.02, 14));
+  const tileP = Array.from({ length: HELD.clear }, (_, k) => useAt(RES_CUE.grid + 0.1 + k * 0.02, 14));
   return (
     <AbsoluteFill style={{ padding: '70px 120px' }}>
       {grid < 0.99 ? (
@@ -439,30 +449,40 @@ export const Results = () => {
       ) : null}
       {grid > 0.01 ? (
         <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: grid }}>
-          <Title y={40}>{`Places: ${BENCH.scored} new photos of public places`}</Title>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 128, textAlign: 'center', fontSize: 22, color: C.muted }}>uploaded Nov 13–26, so unlikely to be in the AI's training · rule written before looking · distances by code, not the AI</div>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 190, display: 'flex', justifyContent: 'center' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 92px)', gap: 14 }}>
-              {Array.from({ length: BENCH.scored }, (_, k) => {
+          <Title y={40}>{fix > 0.5 ? 'Why the attacker runs in the cloud' : 'The double-check, on photos it had never seen'}</Title>
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 128, textAlign: 'center', fontSize: 22, color: C.muted, opacity: 1 - fix }}>{`${HELD.frozen} photos frozen by SHA-256 before the run · ${HELD.fresh} never used in earlier tests · an independent attack on each saved copy · distances by code`}</div>
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 190, display: 'flex', justifyContent: 'center', opacity: 1 - fix }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(13, 92px)', gap: 14 }}>
+              {Array.from({ length: HELD.clear }, (_, k) => {
                 const p = tileP[k] ?? 1;
-                const order = RED.indexOf(k);
-                const red = order >= 0 && t > RES_CUE.count + order * 0.25;
-                return <div key={k} style={{ width: 92, height: 92, borderRadius: 12, opacity: p, background: red ? `${C.red}33` : C.card, border: `3px solid ${red ? C.red : C.line}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <svg width="48" height="48" viewBox="0 0 70 70"><circle cx="35" cy="35" r="26" fill="none" stroke={red ? C.red : '#3a3f4b'} strokeWidth="5" /><circle cx="35" cy="35" r="12" fill="none" stroke={red ? C.red : '#3a3f4b'} strokeWidth="5" /></svg>
-                </div>;
+                const shown = t > RES_CUE.count + k * 0.08;
+                return <div key={k} style={{ width: 92, height: 92, borderRadius: 12, opacity: p, background: shown ? `${C.green}22` : C.card, border: `3px solid ${shown ? C.green : C.line}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40, color: C.green, fontWeight: 900 }}>{shown ? '✓' : ''}</div>;
               })}
             </div>
           </div>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 560, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 36 }}>
-            <div style={{ fontSize: 60, fontWeight: 900, color: C.red }}>{count} of {BENCH.scored} <span style={{ fontSize: 38, color: C.fg }}>placed within 5 km</span></div>
-            <Chip color={C.amber} size={32}>{`${BENCH.refusedRuns} refusals in ${BENCH.runs} tries`}</Chip>
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 440, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 36, opacity: 1 - fix }}>
+            <div style={{ fontSize: 56, fontWeight: 900, color: C.green }}>{`${count} of ${HELD.clear}`} <span style={{ fontSize: 36, color: C.fg }}>copies it cleared were placed within 5 km</span></div>
           </div>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 650, textAlign: 'center', fontSize: 24, color: C.muted }}>{`95% interval ${BENCH.ci5} · mostly street scenes (looked at afterwards)`}</div>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 740, display: 'flex', justifyContent: 'center', opacity: fix, transform: `scale(${1.15 - 0.15 * fix})` }}>
-            <div style={{ border: `3px solid ${C.green}`, background: `${C.green}18`, borderRadius: 18, padding: '18px 34px', fontSize: 44, fontWeight: 900 }}>
-              {`When a clue could be covered, the fix moved ${FIXLOOP.movedMaskable} of ${FIXLOOP.maskable} out of 5 km`}
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 530, textAlign: 'center', fontSize: 26, color: C.muted, opacity: 1 - fix }}>{`95% interval ${HELD.ci} · all ${HELD.flagged} copies the independent attack did place had been flagged "still placeable" · it also flagged 3 the attack didn't place`}</div>
+          {fix > 0.01 ? (
+            <div style={{ position: 'absolute', left: 0, right: 0, top: 230, display: 'flex', justifyContent: 'center', gap: 70, opacity: fix, transform: `scale(${1.08 - 0.08 * fix})` }}>
+              <div style={{ width: 640, border: `3px solid ${C.device}`, background: `${C.device}14`, borderRadius: 20, padding: '30px 36px', textAlign: 'center' }}>
+                <div style={{ fontSize: 34, fontWeight: 900, color: C.device }}>Gemini Nano as the stranger</div>
+                <div style={{ fontSize: 22, color: C.muted, marginTop: 6 }}>on this Mac (8 GB M1) · no cloud call</div>
+                <div style={{ fontSize: 96, fontWeight: 900, marginTop: 18 }}>{NANO.nanoPlaced}</div>
+                <div style={{ fontSize: 30 }}>placed within 5 km</div>
+                <div style={{ fontSize: 22, color: C.muted, marginTop: 10 }}>{`answered ${NANO.answered} of ${NANO.copies} within 2 minutes`}</div>
+              </div>
+              <div style={{ width: 640, border: `3px solid ${C.cloud}`, background: `${C.cloud}14`, borderRadius: 20, padding: '30px 36px', textAlign: 'center' }}>
+                <div style={{ fontSize: 34, fontWeight: 900, color: C.cloud }}>Gemini in the cloud</div>
+                <div style={{ fontSize: 22, color: C.muted, marginTop: 6 }}>{`the same ${NANO.copies} covered copies`}</div>
+                <div style={{ fontSize: 96, fontWeight: 900, marginTop: 18, color: C.red }}>{NANO.cloudPlaced}</div>
+                <div style={{ fontSize: 30 }}>placed within 5 km</div>
+                <div style={{ fontSize: 22, color: C.muted, marginTop: 10 }}>{`answered ${NANO.copies} of ${NANO.copies} · about 8 s each`}</div>
+              </div>
             </div>
-          </div>
+          ) : null}
+          {fix > 0.01 ? <div style={{ position: 'absolute', left: 0, right: 0, top: 760, textAlign: 'center', fontSize: 34, fontWeight: 800, opacity: fix }}>So the strong attacker runs in the cloud, on the covered copy only. Your secrets stay on the device.</div> : null}
         </div>
       ) : null}
     </AbsoluteFill>
@@ -470,12 +490,15 @@ export const Results = () => {
 };
 
 // ---------------------------------------------------------------- 11 hybrid AI
+// D-194/D-195: the real iPhone 11 run as a text card (no screenshot was taken; the numbers are from docs/ios-parity.md).
 export const Hybrid = () => {
   const t = useSec();
-  const split = useAt(5.4, 15);
-  const noAI = useAt(12.6, 14);
-  const crash = interpolate(t, [13.2, 14.0], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  const fire = useAt(16.2, 14);
+  const split = useAt(5.0, 15);
+  const apple = useAt(6.6, 15);
+  const real = useAt(8.9, 15);
+  const noAI = useAt(11.9, 14);
+  const crash = interpolate(t, [12.3, 13.1], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const fire = useAt(15.4, 14);
   return (
     <AbsoluteFill>
       <Title y={40}>Hybrid AI</Title>
@@ -487,17 +510,27 @@ export const Hybrid = () => {
       <div style={{ position: 'absolute', left: 1080, top: 200 }}><Wall h={560} flash={crash > 0.5 && crash < 1 ? 1 : 0} /></div>
       <div style={{ position: 'absolute', left: 120, top: 170, width: 880, opacity: useAt(1.4) }}>
         <div style={{ fontSize: 34, fontWeight: 900, color: C.device }}>🔒 your secrets stay on your device</div>
-        <div style={{ display: 'flex', gap: 40, marginTop: 30 }}>
+        <div style={{ display: 'flex', gap: 30, marginTop: 30, alignItems: 'flex-start' }}>
           <div style={{ opacity: split, transform: `translateY(${(1 - split) * 40}px)`, textAlign: 'center' }}>
-            <div style={{ width: 380, height: 250, borderRadius: 16, border: `8px solid #2b2f39`, background: '#10141c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon kind="laptop" size={120} color={C.device} /></div>
+            <div style={{ width: 300, height: 210, borderRadius: 16, border: `8px solid #2b2f39`, background: '#10141c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon kind="laptop" size={110} color={C.device} /></div>
             <div style={{ marginTop: 14 }}><Chip color={C.device}>Gemini Nano in Chrome</Chip></div>
           </div>
-          <div style={{ opacity: split, transform: `translateY(${(1 - split) * 40}px)`, textAlign: 'center' }}>
-            <div style={{ width: 240, height: 440, borderRadius: 36, border: `8px solid #2b2f39`, overflow: 'hidden', background: '#000', margin: '0 auto' }}>
+          <div style={{ opacity: apple, transform: `translateY(${(1 - apple) * 40}px)`, textAlign: 'center', width: 250 }}>
+            <div style={{ width: 210, height: 400, borderRadius: 32, border: `8px solid #2b2f39`, overflow: 'hidden', background: '#000', margin: '0 auto' }}>
               <Img src={staticFile('img/ios-judge-10-compare.png')} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 40%' }} />
             </div>
-            <div style={{ marginTop: 14 }}><Chip color={C.device}>Apple's model on iOS</Chip></div>
-            <div style={{ fontSize: 18, color: C.muted, marginTop: 8, width: 380 }}>iOS Simulator · Apple's model on the device · recorded attacker answer</div>
+            <div style={{ marginTop: 14 }}><Chip color={C.device} size={21}>Apple's model, iOS</Chip></div>
+            <div style={{ fontSize: 17, color: C.muted, marginTop: 8 }}>iOS Simulator · on-device model</div>
+          </div>
+          <div style={{ opacity: real, transform: `translateY(${(1 - real) * 40}px)`, textAlign: 'center', width: 250 }}>
+            <div style={{ width: 210, height: 400, borderRadius: 32, border: `8px solid #2b2f39`, background: '#10141c', margin: '0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 18, padding: '0 16px' }}>
+              <div style={{ fontSize: 22, fontWeight: 900, color: C.teal }}>Real iPhone 11</div>
+              <div style={{ fontSize: 19, lineHeight: 1.35 }}>8 of 8 photos<br />14 Gemini calls, all answered</div>
+              <div style={{ fontSize: 19, lineHeight: 1.35, color: C.teal }}>22 of 22 private steps as rules on the phone</div>
+              <div style={{ fontSize: 16, color: C.muted }}>0 in the cloud</div>
+            </div>
+            <div style={{ marginTop: 14 }}><Chip color={C.teal} size={21}>Real phone</Chip></div>
+            <div style={{ fontSize: 17, color: C.muted, marginTop: 8 }}>no on-device model on that model, so rules took over</div>
           </div>
         </div>
       </div>

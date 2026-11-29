@@ -360,6 +360,7 @@ How a flaw was found:
 | F-340 | Nov 28 | D-192 | Claude (own mistake) | minor | The covered-copy harness refused photo ids outside the 8-photo list, so the first held-out start ran nothing; it could also have scored leftover copies from an earlier run | `--heldout` re-hashes the frozen 40 before any run; the harness refuses a target folder that already holds copies and records each copy's SHA-256 |
 | F-341 | Nov 28 | D-192 | the pre-registered held-out test | minor | Two of 40 photos failed in the harness (a verdict wait and a browser-control call timed out), so they have no covered copy | Reported as harness failures and not re-run (protocol) |
 | F-342 | Nov 28 | D-194 | Claude (own mistakes, real-iPhone setup) | minor | The device harness passed the app's launch flags to devicectl without a `--` (devicectl took them as its own options), uninstalled the app after a failed setup (iOS then drops the developer trust, so the next launch was refused), and didn't retry a dropped cable tunnel | `--` before app arguments; setup copies retried; a setup failure blanks the copied files instead of uninstalling; a launch with no results now prints why. Two false starts, 0 photos and 0 calls, logged in the protocol |
+| F-343 | Nov 29 | D-195 | Claude (own mistake, repeated) | minor | The first Devpost save of the new video URL was lost: I left the page right after clicking Save, before the request finished (the same slip as the Nov 28 additional-info save) | Redone: wait until Devpost moves to the next step, then re-check the public page (the embed now shows the new video) |
 
 ---
 
@@ -510,6 +511,11 @@ How a flaw was found:
 - The HUD at the bottom left now lists every AI call as it happens: which job, its privacy class, where it ran (ON-DEVICE, IN CLOUD, RULES-ONLY, BLOCKED), the engine, how long it took, how many bytes left, and tags such as "fallback: no on-device model" or "Nano off". Collapsed, the pill shows the last call. Everything comes from the Ledger, which only holds ids, kinds, hashes and numbers.
 - The Cloud Ledger rail shows live counters and "What the cloud saw": the exact redacted JPEG of the last cloud send, kept in memory and shown only when the hash of its own bytes equals the hash the gate recorded, with the same 8-character prefix the consent sheet shows. The original photo is never registered. It all lives in memory for this page; nothing is stored or sent.
 - No real AI call was made. Browser check with the DEV fake Nano and fake adversary on a synthetic image: pre-screen and referee ON-DEVICE, pass B IN CLOUD, matching hashes. Found F-220..F-222.
+
+### Nov 29: the video shows what ships (D-195)
+- The video was re-cut so it shows the product as it now is. The castle sample ends on the covered copy and one live double-check of that exact file. The attack still placed it near home, and the screen said so: crop closer, or don't post this one.
+- The results scene now carries the held-out test (0 of 26 cleared copies placed) and Nano against the cloud as the stranger (0 against 3). The real iPhone 11 run is shown as its numbers, not as footage.
+- It is 2:59. The new upload replaced the old one on YouTube and on Devpost.
 
 ### Nov 28 (night): a real iPhone (D-194)
 - The judges' most repeated iOS note was "Simulator only". The owner had an iPhone 11 and signed in to Xcode with a free account, so the same 8-photo test ran on it.

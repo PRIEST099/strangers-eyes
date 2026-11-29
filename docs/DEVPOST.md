@@ -35,9 +35,9 @@ You covered your child's face. A stranger's AI can still read the name on the lu
 - Code: https://github.com/PRIEST099/strangers-eyes
 
 ## Video
-https://youtu.be/D333Y8rzGSQ
+https://youtu.be/-8bMwXZ4rpk
 
-About the footage (re-cut Nov 26, D-174): the web app was recorded in Chrome with Gemini Nano switched on, so the clue scan and the guess check show ON-DEVICE with their latencies. The steps that always run as code or a small local model (metadata, faces, text, vault match, the fix plan) show BUILT-IN; RULES-ONLY appears only when an on-device AI step falls back (re-recorded Nov 27, D-179). Judge runs replay the Nov 23 recorded attacker answers, badged CACHED SAMPLE, so no photo was sent again. iOS footage is from the Simulator.
+About the footage (re-cut Nov 26, D-174): the web app was recorded in Chrome with Gemini Nano switched on, so the clue scan and the guess check show ON-DEVICE with their latencies. The steps that always run as code or a small local model (metadata, faces, text, vault match, the fix plan) show BUILT-IN; RULES-ONLY appears only when an on-device AI step falls back (re-recorded Nov 27, D-179). Judge runs replay the Nov 23 recorded attacker answers, badged CACHED SAMPLE, so no photo was sent again; the one exception is the double-check scene (re-cut Nov 29, D-195), a single live attack on the saved copy, shown as it came out. iOS footage is from the Simulator; the real iPhone 11 run is shown as its numbers, not footage.
 
 ## Platforms
 Web (Chrome and any modern browser) and iOS (SwiftUI; measured in the Simulator and once on a real iPhone 11). [USER: platforms and "Best of" category, T-172]
@@ -210,20 +210,20 @@ Thumbnail: `docs/img/thumbnail.png` (3:2).
 ## YouTube
 - Title: Strangers' Eyes: you covered your child's face. What else does a stranger's AI see?
 - Thumbnail: `video/out/thumbnail.jpg` (1280 × 720; git-ignored, regenerate with `npx remotion still` on a frame of the stranger scene or the closing card)
-- Subtitles: `video/out/subtitles.en.srt` (regenerated for the D-186 cut: 49 cues, 176.4 s)
-- Tags: BuildHybridAI, Firebase AI Logic, Gemini, Gemini Nano, hybrid AI, on-device AI, photo privacy, sharenting, child safety online, Apple Foundation Models. Chapters start at the rendered scene starts (D-186 cut, 2:56), each at least 10 s.
+- Subtitles: `video/out/subtitles.en.srt` (regenerated for the D-195 cut, 179.0 s)
+- Tags: BuildHybridAI, Firebase AI Logic, Gemini, Gemini Nano, hybrid AI, on-device AI, photo privacy, sharenting, child safety online, Apple Foundation Models. Chapters start at the rendered scene starts (D-195 cut, 2:59), each at least 10 s.
 
 Description:
 
 You cover your child's face before you post the first-day-of-school photo. A stranger's AI can still read the name on the lunchbox and the street sign behind. Strangers' Eyes shows you what that AI can work out, before you post, without telling it anything about you.
 
-On your device, the app covers faces and private words with solid black boxes and strips hidden photo data. In the cloud, Google's Gemini plays the stranger and sees only that cleaned copy. Back on your device, the app checks the guess against a private list that never leaves it: how close it came to your home and work, and whether it picked up your children's names. It covers the clues and lets the AI try again, then saves a covered copy to post. The cloud never learns whether it guessed right, and "Prove it offline" lets you check that with the connection cut.
+On your device, the app covers faces and private words with solid black boxes and strips hidden photo data. In the cloud, Google's Gemini plays the stranger and sees only that cleaned copy. Back on your device, the app checks the guess against a private list that never leaves it: how close it came to your home and work, and whether it picked up your children's names. It covers the clues and lets the AI try again, then saves a covered copy to post, and can double-check that exact copy: the app says "Risk reduced" only if two attacks on it both land far from every place on your list. The cloud never learns whether it guessed right, and "Prove it offline" lets you check that with the connection cut.
 
-For your own photos, the private steps run on the device (Gemini Nano in Chrome, or Apple's on-device model on iOS) and the attack runs in the cloud, all through Firebase AI Logic. With no on-device AI, simple rules take over, never the cloud. The web clips were recorded in Chrome with Gemini Nano on; the offline scene cuts the network with Chrome's own offline mode. The iOS image is from the iOS Simulator. The opening photo is a drawing: no real child, name or street.
+For your own photos, the private steps run on the device (Gemini Nano in Chrome, or Apple's on-device model on iOS) and the attack runs in the cloud, all through Firebase AI Logic. With no on-device AI, simple rules take over, never the cloud. The web clips were recorded in Chrome with Gemini Nano on; the offline scene cuts the network with Chrome's own offline mode. The iOS image is from the iOS Simulator; the real iPhone 11 run is shown as its numbers (that model has no on-device AI, so the private steps ran as rules on the phone). The opening photo is a drawing: no real child, name or street.
 
-The Judge Mode answers in this video were recorded on Nov 23 and replayed, labelled as such. The photos are openly licensed pictures of public places, and the family is made up.
+The Judge Mode answers in this video were recorded on Nov 23 and replayed, labelled as such, except the double-check, which was one live attack on Nov 29, shown as it came out. The photos are openly licensed pictures of public places, and the family is made up.
 
-The test numbers come from pre-registered tests: a made-up name on a card was read 23 of 23 times through a light blur and 0 of 23 under the solid box; on 36 openly licensed photos of public places uploaded in the two weeks before the test, the AI placed 8 within 5 km with no refusals in 126 tries; when a clue could be covered, the app's fix moved 9 of 10 out. The method and the aggregates are in the repo.
+The test numbers come from pre-registered tests: a made-up name on a card was read 23 of 23 times through a light blur and 0 of 23 under the solid box. On 40 photos frozen before the run, an independent attack placed none of the 26 held-out copies the double-check cleared within 5 km (95% interval 0–13%), and every copy it did place had been flagged. Given the same covered copies, Gemini Nano on an 8 GB Mac placed none, and the cloud placed 3. The method and the aggregates are in the repo.
 
 Chapters
 0:00 A covered face isn't a hidden child
@@ -231,10 +231,11 @@ Chapters
 0:44 Judge Mode: the name covered on the device
 1:02 The last checkpoint
 1:12 Castle: crop it or don't post it
-1:34 Level crossing: a fix helps
-1:52 Prove it offline, and the copy to post
-2:10 The tests: names first, then places
-2:27 Hybrid AI, on the web and iOS
+1:29 Level crossing: a fix helps
+1:46 Prove it offline
+1:57 The copy to post, double-checked
+2:11 The tests: names, held-out photos, Nano vs cloud
+2:32 Hybrid AI: web, iOS and a real iPhone
 
 Try it: https://strangers-eyes.web.app
 Code: https://github.com/PRIEST099/strangers-eyes
